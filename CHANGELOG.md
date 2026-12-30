@@ -104,6 +104,10 @@ the OpenAPI contract revision is tracked separately in
 - Pushing a file that does not compress well, such as an image, no longer hangs
   the server. Finding where the file ended in the pack took one decompression
   per byte whenever Git had compressed it differently than the server does.
+- Pushing and cloning large files takes about half the time. Most of it went into
+  the Adler-32 checksum, which is now calculated two bytes at a time.
+- Pushing many files at once no longer takes time in the square of their number.
+  The server copied the whole rest of the pack for every object it read.
 - Pushes of more than 1 MiB work. Git tries the connection with an empty request
   before it sends that much, which was answered with `400`.
 - Cloning a repository with an annotated tag whose commit is on no branch no
