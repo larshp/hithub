@@ -1,7 +1,7 @@
 import {expect, test} from "@playwright/test";
 
 test("global repository shell loads", async ({page}) => {
-  await page.goto("/");
+  await page.goto("./");
   await expect(page).toHaveTitle("HitHub");
   await expect(page.locator("#main-content")).toBeVisible();
   await expect(page.locator(".skip-link")).toHaveText("Skip to main content");
@@ -17,7 +17,7 @@ test("global repository shell loads", async ({page}) => {
 
 test("global shell remains usable on a narrow viewport", async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
-  await page.goto("/");
+  await page.goto("./");
   await expect(page.locator(".page-intro").getByRole("link", {name: "New repository"})).toBeVisible();
   await page.getByRole("button", {name: "Open navigation"}).click();
   await expect(page.getByRole("navigation", {name: "Primary navigation"})).toBeVisible();
@@ -36,7 +36,7 @@ test("global search filters the repository index", async ({page}) => {
       {name: "beta", description: "Second repository", default_branch: "main", version: 1},
     ]),
   }));
-  await page.goto("/?q=alpha");
+  await page.goto("./?q=alpha");
   await expect(page.locator(".repository-row")).toHaveCount(1);
   await expect(page.getByRole("link", {name: "alpha"})).toBeVisible();
   await expect(page.getByRole("link", {name: "beta"})).toHaveCount(0);

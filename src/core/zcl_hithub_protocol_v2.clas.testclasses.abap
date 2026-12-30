@@ -36,7 +36,7 @@ CLASS ltcl_test IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
       act = ls_packet-payload
       exp = cl_abap_codepage=>convert_to(
-        source = 'fetch=shallow' && cl_abap_char_utilities=>newline ) ).
+        source = 'fetch' && cl_abap_char_utilities=>newline ) ).
     lv_rest = lv_rest+ls_packet-consumed_bytes.
     ls_packet = zcl_hithub_pkt_line_codec=>decode( lv_rest ).
     cl_abap_unit_assert=>assert_equals( act = ls_packet-kind exp = 'flush' ).

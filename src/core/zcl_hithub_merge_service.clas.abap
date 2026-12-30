@@ -57,9 +57,8 @@ CLASS zcl_hithub_merge_service IMPLEMENTATION.
     DATA ls_request TYPE zcl_hithub_pr_snapshot=>ty_snapshot.
     DATA ls_target TYPE zif_hithub_metadata_store=>ty_reference.
     DATA ls_source TYPE zif_hithub_metadata_store=>ty_reference.
-    DATA ls_source_object TYPE zif_hithub_object_store=>ty_object.
-    DATA ls_source_key TYPE zif_hithub_object_store=>ty_object_key.
-    DATA ls_source_commit TYPE zcl_hithub_commit_codec=>ty_commit.
+    DATA lo_tree TYPE REF TO zcl_hithub_merge_tree.
+    DATA ls_tree TYPE zcl_hithub_merge_tree=>ty_result.
     DATA ls_merge TYPE zcl_hithub_merge_commit=>ty_result.
     DATA ls_merge_object TYPE zif_hithub_object_store=>ty_object.
     DATA ls_target_update TYPE zif_hithub_metadata_store=>ty_reference.
@@ -121,24 +120,18 @@ CLASS zcl_hithub_merge_service IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    ls_source_key-repository_id = iv_repository_id.
-    ls_source_key-algorithm = ls_source-algorithm.
-    ls_source_key-oid = ls_source-oid.
-    ls_source_object = mo_store->read( ls_source_key ).
-    IF ls_source_object-type <> 'commit'.
+    lo_tree = NEW zcl_hithub_merge_tree(
+      io_store = mo_store iv_repository_id = iv_repository_id
+      iv_algorithm = ls_target-algorithm ).
+    ls_tree = lo_tree->merge(
+      iv_target_oid = ls_target-oid iv_source_oid = ls_source-oid ).
+    IF ls_tree-clean = abap_false.
       lo_guard->release( ).
-      rs_result-reason = 'source head commit was not found'.
-      RETURN.
-    ENDIF.
-    ls_source_commit = zcl_hithub_commit_codec=>decode(
-      ls_source_object-payload ).
-    IF ls_source_commit-tree IS INITIAL.
-      lo_guard->release( ).
-      rs_result-reason = 'source head commit is invalid'.
+      rs_result-reason = ls_tree-reason.
       RETURN.
     ENDIF.
     ls_merge = zcl_hithub_merge_commit=>create(
-      iv_tree_oid = ls_source_commit-tree
+      iv_tree_oid = ls_tree-tree_oid
       iv_target_oid = ls_target-oid iv_source_oid = ls_source-oid
       iv_expected_head_oid = iv_expected_head_oid
       iv_current_head_oid = ls_source-oid iv_author = iv_author
@@ -161,6 +154,7 @@ CLASS zcl_hithub_merge_service IMPLEMENTATION.
       io_store = mo_store io_metadata = mo_metadata
       io_transaction = mo_transaction ).
     IF lo_persist->apply(
+        it_objects = ls_tree-objects
         is_object = ls_merge_object is_reference = ls_target_update
         iv_expected_version = ls_target-version ) = abap_false.
       lo_guard->release( ).

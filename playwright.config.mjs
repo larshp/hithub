@@ -8,7 +8,9 @@ export default defineConfig({
   fullyParallel: true,
   reporter: "list",
   use: {
-    baseURL: "http://127.0.0.1:3600",
+    // Tests use relative paths ("ui/create"), a leading slash would drop the
+    // service path.
+    baseURL: "http://127.0.0.1:3600/sap/zhithub/",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off",
@@ -23,7 +25,7 @@ export default defineConfig({
     // dispatch or the database, so it reports ready while the first real API
     // call is still loading the ABAP runtime. Gate on a REST route instead,
     // otherwise the first tests race a cold server and time out.
-    url: "http://127.0.0.1:3600/api/repos",
+    url: "http://127.0.0.1:3600/sap/zhithub/api/repos",
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
     env: {

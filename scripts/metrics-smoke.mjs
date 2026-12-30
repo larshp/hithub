@@ -1,6 +1,7 @@
 import {spawn} from "node:child_process";
 
 const port = 3601;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {...process.env, HITHUB_PORT: String(port)},
   stdio: "inherit",
@@ -10,7 +11,7 @@ try {
   let healthy = false;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
-      healthy = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+      healthy = (await fetch(`${baseUrl}/health`)).ok;
       if (healthy) break;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));

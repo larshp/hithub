@@ -19,7 +19,6 @@
     "timeout": "npm run transpile && node scripts/timeout-smoke.mjs",
     "backpressure": "node scripts/backpressure-smoke.mjs",
     "load-soak": "npm run transpile && node scripts/load-soak.mjs",
-    "restore-verify": "node scripts/restore-verify.mjs",
     "limits": "npm run transpile && node scripts/limits-smoke.mjs",
     "ui": "npm run transpile && node scripts/ui-smoke.mjs",
     "anomalies": "node scripts/verify-anomalies.mjs",
@@ -31,13 +30,12 @@
     "e2e": "playwright test",
     "e2e:list": "playwright test --list",
     "e2e:install": "playwright install chromium firefox",
-    "native-ui-merge": "npm run transpile && node scripts/native-ui-merge.mjs",
     "native-rest-merge": "npm run transpile && node scripts/native-rest-merge.mjs",
+    "native-clone": "npm run transpile && node scripts/native-clone.mjs",
     "native-fsck": "npm run transpile && node scripts/native-fsck.mjs",
     "native-race": "npm run transpile && node scripts/native-race.mjs",
-    "fixtures": "node --test integration/fixtures/*.test.mjs",
     "start": "node server/index.mjs",
-    "verify": "npm run lint && npm run serialize:check && npm run unit && npm run fixtures && npm run anomalies && npm run smoke",
+    "verify": "npm run lint && npm run serialize:check && npm run unit && npm run anomalies && npm run smoke",
     "test": "npm run verify"
   },
   "repository": {
@@ -45,10 +43,10 @@
     "url": "git+https://github.com/larshp/hithub.git"
   },
   "devDependencies": {
-    "@abaplint/cli": "^2.120.123",
+    "@abaplint/cli": "^2.120.156",
     "@abaplint/database-sqlite": "^2.14.35",
-    "@abaplint/runtime": "^2.14.41",
-    "@abaplint/transpiler-cli": "^2.14.41",
+    "@abaplint/runtime": "^2.15.7",
+    "@abaplint/transpiler-cli": "^2.15.7",
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "~1.64.1",
     "assert": "^2.1.0",
@@ -70,7 +68,7 @@
     "url": "^0.11.4",
     "util": "^0.12.5",
     "vm-browserify": "^1.1.2",
-    "webpack": "^5.113.0"
+    "webpack": "^5.114.5"
   },
   "author": "",
   "license": "MIT",

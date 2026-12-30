@@ -4,6 +4,7 @@ CLASS ltcl_test DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
     METHODS parses_fetch_request FOR TESTING RAISING cx_static_check.
     METHODS builds_packfile_response FOR TESTING RAISING cx_static_check.
     METHODS builds_acknowledgments FOR TESTING RAISING cx_static_check.
+    METHODS ends_after_nak FOR TESTING RAISING cx_static_check.
     METHODS rejects_invalid_fetch FOR TESTING RAISING cx_static_check.
 
 ENDCLASS.
@@ -82,6 +83,16 @@ CLASS ltcl_test IMPLEMENTATION.
     ls_request = zcl_hithub_v2_fetch=>parse(
       cl_abap_codepage=>convert_to( source = '0004' ) ).
     cl_abap_unit_assert=>assert_false( act = ls_request-valid ).
+  ENDMETHOD.
+
+  METHOD ends_after_nak.
+    DATA lt_haves TYPE zcl_hithub_v2_fetch=>ty_lines.
+
+    cl_abap_unit_assert=>assert_equals(
+      act = cl_abap_codepage=>convert_from(
+        source = zcl_hithub_v2_fetch=>build_acknowledgments( lt_haves ) )
+      exp = '0014acknowledgments' && cl_abap_char_utilities=>newline &&
+        '0008NAK' && cl_abap_char_utilities=>newline && '0000' ).
   ENDMETHOD.
 
   METHOD builds_acknowledgments.

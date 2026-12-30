@@ -17,6 +17,7 @@ CLASS ltcl_test IMPLEMENTATION.
     DATA lv_oid_two TYPE xstring.
     DATA lv_oid_three TYPE xstring.
     DATA lv_payload TYPE xstring.
+    DATA lv_mode TYPE xstring.
 
     lv_oid = CONV xstring( '1234567890123456789012345678901234567890' ).
     ls_entry-mode = '100644'.
@@ -35,6 +36,11 @@ CLASS ltcl_test IMPLEMENTATION.
     APPEND ls_entry TO lt_entries.
 
     lv_payload = zcl_hithub_tree_codec=>encode( lt_entries ).
+    " The bytes carry Git's directory mode, which has no leading zero.
+    lv_mode = lv_payload+33(7).
+    cl_abap_unit_assert=>assert_equals(
+      act = cl_abap_codepage=>convert_from( lv_mode )
+      exp = '40000 a' ).
     lt_decoded = zcl_hithub_tree_codec=>decode( lv_payload ).
     READ TABLE lt_decoded INTO ls_entry INDEX 1.
 

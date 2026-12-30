@@ -57,8 +57,11 @@ decision before implementation.
 - The initial resource and timeout values are safety targets, not universal
   sizing recommendations. Administrators must review them against SAP memory,
   request-time, storage and backup capacity before increasing them.
-- Reachability garbage collection protects refs and active quarantine roots,
-  but administrators must review dry-run reports and retain the configured
-  grace period before deletion.
+- Merges combine changes per file. When both branches changed the same file, the
+  merge is refused even if the edits do not overlap; merge locally and push.
+- There is no garbage collection. Unreachable Git objects stay in the object
+  store until the repository is purged.
+- Branch protection and fast-forward checks are not enforced: a client can
+  force-push over any branch.
 - The API is unversioned. Clients must follow the published compatibility
   policy and treat documented error responses as retry or user-action cases.

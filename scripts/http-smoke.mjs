@@ -1,6 +1,7 @@
 import {spawn} from "node:child_process";
 
 const port = 3100;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {
     ...process.env,
@@ -18,7 +19,7 @@ try {
   let response;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
-      response = await fetch(`http://127.0.0.1:${port}/health`, {
+      response = await fetch(`${baseUrl}/health`, {
         headers: {origin: "http://localhost:4000"},
       });
       break;
@@ -38,7 +39,7 @@ try {
     throw new Error("HTTP smoke CORS response omitted the configured origin");
   }
   const preflightResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos`,
+    `${baseUrl}/api/repos`,
     {
       method: "OPTIONS",
       headers: {
@@ -52,7 +53,7 @@ try {
         !== "http://localhost:4000") {
     throw new Error("HTTP smoke CORS preflight failed");
   }
-  const createResponse = await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  const createResponse = await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {"content-type": "application/json"},
     body: JSON.stringify({
@@ -70,7 +71,7 @@ try {
       || !created.id) {
     throw new Error("HTTP smoke create returned an invalid repository");
   }
-  const listResponse = await fetch(`http://127.0.0.1:${port}/api/repos`);
+  const listResponse = await fetch(`${baseUrl}/api/repos`);
   if (!listResponse.ok) {
     throw new Error(`HTTP smoke list failed: ${listResponse.status}`);
   }
@@ -80,7 +81,7 @@ try {
     throw new Error("HTTP smoke list omitted the created repository");
   }
   const retrieveResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/SMOKE-REPOSITORY`,
+    `${baseUrl}/api/repos/SMOKE-REPOSITORY`,
   );
   if (!retrieveResponse.ok) {
     throw new Error(`HTTP smoke retrieve failed: ${retrieveResponse.status}`);
@@ -92,7 +93,7 @@ try {
     throw new Error("HTTP smoke retrieve returned an invalid repository");
   }
   const initialBranchesResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/branches`,
+    `${baseUrl}/api/repos/smoke-repository/branches`,
   );
   const initialBranches = await initialBranchesResponse.json();
   if (initialBranchesResponse.status !== 200
@@ -100,7 +101,7 @@ try {
     throw new Error("HTTP smoke create omitted the initial branch");
   }
   const contentsResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/contents/?ref=main`,
+    `${baseUrl}/api/repos/smoke-repository/contents/?ref=main`,
   );
   if (!contentsResponse.ok) {
     throw new Error(`HTTP smoke contents lookup failed: ${contentsResponse.status}`);
@@ -111,14 +112,14 @@ try {
     throw new Error("HTTP smoke contents omitted README.md");
   }
   const rawReadmeResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/contents/README.md?ref=main&format=raw`,
+    `${baseUrl}/api/repos/smoke-repository/contents/README.md?ref=main&format=raw`,
   );
   if (!rawReadmeResponse.ok
       || await rawReadmeResponse.text() !== "# smoke-repository\n") {
     throw new Error("HTTP smoke raw README lookup failed");
   }
   const updateResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository`,
+    `${baseUrl}/api/repos/smoke-repository`,
     {
       method: "PATCH",
       headers: {
@@ -136,7 +137,7 @@ try {
     throw new Error("HTTP smoke update returned an invalid repository");
   }
   const staleUpdateResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository`,
+    `${baseUrl}/api/repos/smoke-repository`,
     {
       method: "PATCH",
       headers: {
@@ -149,7 +150,7 @@ try {
   if (staleUpdateResponse.status !== 412) {
     throw new Error("HTTP smoke stale update was not rejected");
   }
-  const duplicateResponse = await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  const duplicateResponse = await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {"content-type": "application/json"},
     body: JSON.stringify({name: "SMOKE-REPOSITORY"}),
@@ -160,7 +161,7 @@ try {
     throw new Error("HTTP smoke duplicate create was not rejected as a conflict");
   }
   const branchCreateResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/branches`,
+    `${baseUrl}/api/repos/smoke-repository/branches`,
     {
       method: "POST",
       headers: {"content-type": "application/json"},
@@ -179,7 +180,7 @@ try {
     throw new Error("HTTP smoke branch create returned an invalid branch");
   }
   const branchListResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/branches`,
+    `${baseUrl}/api/repos/smoke-repository/branches`,
   );
   const branches = await branchListResponse.json();
   if (branchListResponse.status !== 200
@@ -187,13 +188,13 @@ try {
     throw new Error("HTTP smoke branch list omitted the created branch");
   }
   const branchRetrieveResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/branches/feature/smoke`,
+    `${baseUrl}/api/repos/smoke-repository/branches/feature/smoke`,
   );
   if (branchRetrieveResponse.status !== 200) {
     throw new Error("HTTP smoke branch retrieve failed");
   }
   const branchUpdateResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/branches/feature/smoke`,
+    `${baseUrl}/api/repos/smoke-repository/branches/feature/smoke`,
     {
       method: "PATCH",
       headers: {
@@ -210,7 +211,7 @@ try {
     throw new Error("HTTP smoke branch update failed");
   }
   const branchDeleteResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/branches/feature/smoke`,
+    `${baseUrl}/api/repos/smoke-repository/branches/feature/smoke`,
     {
       method: "DELETE",
       headers: {"if-match": '"2"'},
@@ -220,7 +221,7 @@ try {
     throw new Error("HTTP smoke branch delete failed");
   }
   const tagCreateResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/tags`,
+    `${baseUrl}/api/repos/smoke-repository/tags`,
     {
       method: "POST",
       headers: {"content-type": "application/json"},
@@ -239,7 +240,7 @@ try {
     throw new Error("HTTP smoke tag create returned an invalid tag");
   }
   const tagListResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/tags`,
+    `${baseUrl}/api/repos/smoke-repository/tags`,
   );
   const tags = await tagListResponse.json();
   if (tagListResponse.status !== 200
@@ -247,13 +248,13 @@ try {
     throw new Error("HTTP smoke tag list omitted the created tag");
   }
   const tagRetrieveResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/tags/release/v1`,
+    `${baseUrl}/api/repos/smoke-repository/tags/release/v1`,
   );
   if (tagRetrieveResponse.status !== 200) {
     throw new Error("HTTP smoke tag retrieve failed");
   }
   const tagUpdateResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/tags/release/v1`,
+    `${baseUrl}/api/repos/smoke-repository/tags/release/v1`,
     {
       method: "PATCH",
       headers: {
@@ -270,7 +271,7 @@ try {
     throw new Error("HTTP smoke tag update failed");
   }
   const tagDeleteResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/tags/release/v1`,
+    `${baseUrl}/api/repos/smoke-repository/tags/release/v1`,
     {
       method: "DELETE",
       headers: {"if-match": '"2"'},
@@ -280,7 +281,7 @@ try {
     throw new Error("HTTP smoke tag delete failed");
   }
   const deleteResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository`,
+    `${baseUrl}/api/repos/smoke-repository`,
     {
       method: "DELETE",
       headers: {"if-match": '"2"'},
@@ -290,7 +291,7 @@ try {
     throw new Error(`HTTP smoke delete failed: ${deleteResponse.status}`);
   }
   const purgeResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository/purge`,
+    `${baseUrl}/api/repos/smoke-repository/purge`,
     {
       method: "POST",
       headers: {"if-match": '"3"'},
@@ -300,12 +301,12 @@ try {
     throw new Error(`HTTP smoke purge failed: ${purgeResponse.status}`);
   }
   const deletedRetrieveResponse = await fetch(
-    `http://127.0.0.1:${port}/api/repos/smoke-repository`,
+    `${baseUrl}/api/repos/smoke-repository`,
   );
   if (deletedRetrieveResponse.status !== 404) {
     throw new Error("HTTP smoke deleted repository remained visible");
   }
-  const recreateResponse = await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  const recreateResponse = await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {"content-type": "application/json"},
     body: JSON.stringify({name: "smoke-repository"}),

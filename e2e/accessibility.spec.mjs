@@ -8,24 +8,24 @@ async function expectAccessible(page, url) {
 }
 
 test("home page passes automated accessibility checks", async ({page}) => {
-  await expectAccessible(page, "/");
+  await expectAccessible(page, "./");
 });
 
 test("repository creation page passes automated accessibility checks", async ({page}) => {
-  await expectAccessible(page, "/ui/create");
+  await expectAccessible(page, "ui/create");
 });
 
 test("repository Code page passes automated accessibility checks", async ({page}, testInfo) => {
   const name = `accessible-${Date.now()}-${testInfo.workerIndex}`;
-  const response = await page.request.post("/api/repos", {data: {name}});
+  const response = await page.request.post("api/repos", {data: {name}});
   expect(response.status()).toBe(201);
-  await expectAccessible(page, `/ui/repos/${name}`);
+  await expectAccessible(page, `ui/repos/${name}`);
 });
 
 test("the open reference switcher passes automated accessibility checks", async ({page}, testInfo) => {
   const name = `accessible-refs-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
-  await page.goto(`/ui/repos/${name}`);
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
+  await page.goto(`ui/repos/${name}`);
   await page.locator(".ref-switcher-summary").click();
   await expect(page.getByLabel("Find or create a branch")).toBeVisible();
   const results = await new AxeBuilder({page}).analyze();
@@ -35,15 +35,15 @@ test("the open reference switcher passes automated accessibility checks", async 
 
 test("issue list and detail pages pass automated accessibility checks", async ({page}, testInfo) => {
   const name = `accessible-issues-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
-  const created = await page.request.post(`/api/repos/${name}/issues`, {
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
+  const created = await page.request.post(`api/repos/${name}/issues`, {
     data: {title: "Accessible issue", body: "Issue details"},
   });
   expect(created.status()).toBe(201);
   const issue = await created.json();
   expect(issue.id).toBe("1");
-  await expectAccessible(page, `/ui/repos/${name}/issues`);
-  await expectAccessible(page, `/ui/repos/${name}/issues/${issue.id}`);
+  await expectAccessible(page, `ui/repos/${name}/issues`);
+  await expectAccessible(page, `ui/repos/${name}/issues/${issue.id}`);
 });
 
 test("pull request creation page passes automated accessibility checks", async ({page}) => {
@@ -55,5 +55,5 @@ test("pull request creation page passes automated accessibility checks", async (
       {name: "refs/heads/feature", oid: "b".repeat(40)},
     ]),
   }));
-  await expectAccessible(page, "/ui/repos/accessibility/pulls/new");
+  await expectAccessible(page, "ui/repos/accessibility/pulls/new");
 });

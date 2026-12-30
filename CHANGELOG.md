@@ -15,10 +15,9 @@ the OpenAPI contract revision is tracked separately in
 - Repository, reference, object, pull-request, review, issue, comment, label,
   activity and audit workflows through REST and the web UI.
 - Safe compare-and-swap reference updates, repository locking, quarantine
-  promotion, merge strategies, idempotent merge results, and race checks.
+  promotion, merge commits, idempotent merge results, and race checks.
 - Structured logs, request correlation IDs, metrics, health/readiness probes,
-  quotas, rate limits, timeouts, back-pressure, reachability GC, grace periods,
-  and dry-run GC reporting.
+  quotas, rate limits, timeouts, and back-pressure.
 - SAP ICF, DDIC, local setup, administrator, backup/restore, upgrade,
   capability, and API compatibility documentation.
 - `GET /api/repos/{repo}/compare` returns a three-dot comparison between two
@@ -68,6 +67,29 @@ the OpenAPI contract revision is tracked separately in
 - The pull-request tabs carry counts: the conversation count of reviews and
   comments, the number of commits the source adds over the target, the number
   of changed files, and the comparison's `+`/`−` line totals.
+
+### Fixed
+
+- Git clone, fetch and push find a repository whatever the case of its name in
+  the URL, as the REST API already did. A repository created as `Repo-ABC` is
+  stored as `repo-abc`, and `Repo-ABC.git` was answered with `404`.
+- `Location` headers include the ICF service path, so following one works when
+  the service is not installed at the host root.
+- A plain `git clone`, `git fetch` or `git pull` works. Git speaks protocol v2
+  by default and every v2 command was answered with `400`, so only clients
+  forced to an older protocol could read a repository. Shallow fetches are not
+  implemented and are no longer advertised.
+- `git pull` over protocol v0 no longer hangs when the local branch has commits
+  the server does not know: the pack is held back until the client is done
+  negotiating, and `multi_ack_detailed` is implemented and advertised.
+- Cloning a repository with an annotated tag whose commit is on no branch no
+  longer fails; the pack now includes what the tag points at.
+- Merging a pull request performs a three-way merge. It used to take the source
+  branch's tree as the result, which silently dropped every change the target
+  branch had gained since the branches diverged. A file changed on both sides
+  is now refused with `409` naming the file.
+- Directories in natively pushed trees are recognised, and trees written by
+  HitHub use Git's canonical `40000` directory mode instead of `040000`.
 
 ### Changed
 
@@ -148,7 +170,7 @@ the OpenAPI contract revision is tracked separately in
   `ZCL_HITHUB_PACK_BASE_RESOLVER=>READ`, `ZCL_HITHUB_PACK_TRAILER=>IS_VALID`,
   `ZCL_HITHUB_RECEIVE_TARGET=>IS_VALID_TARGET`,
   `ZCL_HITHUB_REF_UPDATE_POLICY=>OLD_OID_MATCHES` and
-  `ZCL_HITHUB_FAST_FORWARD=>ALLOWS_UPDATE`. abaplint's `uncaught_exception`
+  `ZCL_HITHUB_FAST_FORWARD=>ALLOWS_UPDATE` (since removed). abaplint's `uncaught_exception`
   rule is enabled, so the 99 findings this uncovered cannot come back.
 
 ### Documentation

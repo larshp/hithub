@@ -1,6 +1,7 @@
 import {spawn} from "node:child_process";
 
 const port = 3300;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {...process.env, HITHUB_PORT: String(port), HITHUB_COOKIE_AUTH: "true"},
   stdio: "inherit",
@@ -10,7 +11,7 @@ try {
   let ready = false;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
-      ready = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+      ready = (await fetch(`${baseUrl}/health`)).ok;
       if (ready) break;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -18,14 +19,14 @@ try {
   }
   if (!ready) throw new Error("CSRF smoke server did not start");
 
-  const shell = await fetch(`http://127.0.0.1:${port}/`);
+  const shell = await fetch(`${baseUrl}/`);
   const policy = shell.headers.get("content-security-policy") || "";
   if (!shell.ok || !policy.includes("default-src 'self'")
       || !policy.includes("object-src 'none'")
       || !policy.includes("frame-ancestors 'none'")) {
     throw new Error("CSP smoke did not receive a strict content security policy");
   }
-  const app = await fetch(`http://127.0.0.1:${port}/app.js`);
+  const app = await fetch(`${baseUrl}/app.js`);
   const appSource = await app.text();
   if (!app.ok || appSource.includes("innerHTML")
       || appSource.includes("eval(") || appSource.includes("new Function")) {
@@ -33,14 +34,14 @@ try {
   }
 
   const traversal = await fetch(
-    `http://127.0.0.1:${port}/api/repos/%2e%2e%2fsecret`,
+    `${baseUrl}/api/repos/%2e%2e%2fsecret`,
   );
   if (traversal.status !== 404
       || !traversal.headers.get("content-type")?.includes("application/problem+json")) {
     throw new Error("path traversal smoke did not reject the route");
   }
 
-  const rejected = await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  const rejected = await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {"content-type": "application/json"},
     body: JSON.stringify({name: "csrf-rejected"}),
@@ -50,7 +51,7 @@ try {
     throw new Error("CSRF smoke accepted a mutation without a token");
   }
 
-  const accepted = await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  const accepted = await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {
       "content-type": "application/json",

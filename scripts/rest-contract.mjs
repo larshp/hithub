@@ -2,6 +2,7 @@ import {readFileSync} from "node:fs";
 import {spawn} from "node:child_process";
 
 const port = 3200;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const contract = readFileSync("docs/openapi.yaml", "utf8");
 const operations = [
   ["/api/repos", "get", "listRepositories"],
@@ -105,7 +106,11 @@ const child = spawn(process.execPath, ["server/index.mjs"], {
 });
 
 async function request(path, options) {
-  const response = await fetch(`http://127.0.0.1:${port}${path}`, options);
+  const response = await fetch(`${baseUrl}${path}`, options);
+  const location = response.headers.get("location");
+  if (location && !location.startsWith("/sap/zhithub/api/")) {
+    fail(`${path} returned a Location outside the service: ${location}`);
+  }
   let body = null;
   if (response.status !== 204) body = await response.json();
   return {response, body};
@@ -115,7 +120,7 @@ try {
   let healthy = false;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
-      healthy = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+      healthy = (await fetch(`${baseUrl}/health`)).ok;
       if (healthy) break;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -440,7 +445,7 @@ try {
   }
   const issueId = issue.body.id;
   if (issue.response.headers.get("location")
-      !== `/api/repos/contract-repository/issues/${issueId}`) {
+      !== `/sap/zhithub/api/repos/contract-repository/issues/${issueId}`) {
     fail("issue create did not point Location at the numbered issue");
   }
   const rejectedId = await request(
@@ -755,7 +760,7 @@ try {
     fail("editing a file did not return a new commit");
   }
   const editedRaw = await fetch(
-    `http://127.0.0.1:${port}/api/repos/${editRepository}/contents/README.md?ref=main&format=raw`,
+    `${baseUrl}/api/repos/${editRepository}/contents/README.md?ref=main&format=raw`,
   );
   if (await editedRaw.text() !== `# ${editRepository}\n\nSecond line.\n`) {
     fail("the edited file content was not persisted");

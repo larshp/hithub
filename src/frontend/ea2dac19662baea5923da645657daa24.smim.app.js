@@ -1433,7 +1433,11 @@ async function showPullRequest(repository, id) {
             headers: {"content-type": "application/json"},
             body: JSON.stringify({expected_head_oid: pullRequest.head_oid, clean: true}),
           });
-          if (!merge.ok) throw new Error("merge failed");
+          if (!merge.ok) {
+            const problem = await merge.json().catch(() => ({}));
+            mergeMessage.textContent = `Merge refused: ${problem.detail || "unknown reason"}.`;
+            throw new Error("merge failed");
+          }
           await showPullRequest(repository, id);
         } catch (_error) {
           mergeAction.disabled = false;

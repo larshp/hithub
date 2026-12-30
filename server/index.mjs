@@ -94,6 +94,8 @@ if (fixtureRepository && /^[A-Za-z0-9._-]+$/.test(fixtureRepository)) {
   await database.execute(seedStatements);
 }
 
+// The path of the serialized SICF node, see src/http/*.sicf.xml.
+const servicePath = "/sap/zhithub";
 const app = express();
 const port = Number(process.env.HITHUB_PORT || 3000);
 const configuredCorsOrigins = (process.env.HITHUB_CORS_ORIGIN || "")
@@ -337,14 +339,16 @@ app.use((req, _res, next) => {
   next();
 });
 
-// Mirror the serialized SAP SICF mount locally. Express removes the mount
-// prefix from req.url while this handler runs, just as ICF removes the service
-// node from ~path_info before ZCL_HITHUB_HTTP sees it.
-app.use("/sap/zhithub", async (req, res) => {
+// Mirror the serialized SAP SICF mount locally. The shim splits the path into
+// ~script_name, the service node, and ~path_info, just as ICF does before
+// ZCL_HITHUB_HTTP sees it. A route rather than app.use keeps req.path complete:
+// the shim removes the first occurrence of base, which has to be the mount.
+app.all(`${servicePath}{/*splat}`, async (req, res) => {
   await cl_express_icf_shim.run({
     req,
     res,
     class: "ZCL_HITHUB_HTTP",
+    base: servicePath,
   });
 });
 
@@ -398,7 +402,7 @@ app.use((error, req, res, next) => {
 });
 
 const host = "127.0.0.1";
-const serverUrl = `http://${host}:${port}`;
+const serverUrl = `http://${host}:${port}${servicePath}/`;
 const httpServer = app.listen(port, host, (error) => {
   if (error) throw error;
   logEvent("info", "server.started", {host, port, url: serverUrl});
