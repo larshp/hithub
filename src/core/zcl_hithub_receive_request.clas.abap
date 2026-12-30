@@ -107,6 +107,13 @@ CLASS zcl_hithub_receive_request IMPLEMENTATION.
 
       CLEAR lt_fields.
       SPLIT lv_line AT space INTO TABLE lt_fields.
+      " A shallow clone first tells where its history ends. The repository has
+      " the commits below, so there is nothing to do with it.
+      IF lines( lt_fields ) = 2 AND lt_fields[ 1 ] = 'shallow'
+          AND lines( rs_request-commands ) = 0.
+        lv_remaining = lv_remaining+ls_packet-consumed_bytes.
+        CONTINUE.
+      ENDIF.
       IF lines( lt_fields ) <> 3.
         CLEAR rs_request.
         RETURN.

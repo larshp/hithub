@@ -317,12 +317,20 @@ CLASS zcl_hithub_http IMPLEMENTATION.
         IF ls_upload_head-oid IS NOT INITIAL.
           ls_upload_head-name = 'HEAD'.
           ls_upload_head-symbolic_target = lv_upload_head_ref.
-          APPEND ls_upload_head TO lt_upload_references.
+          INSERT ls_upload_head INTO lt_upload_references INDEX 1.
+        ENDIF.
+        DATA(ls_refs_request) = zcl_hithub_v2_ls_refs=>parse( lv_upload_request ).
+        DATA lo_refs_peeler TYPE REF TO zcl_hithub_tag_peeler.
+        IF ls_refs_request-peel = abap_true.
+          lo_refs_peeler = NEW zcl_hithub_tag_peeler(
+            NEW zcl_hithub_object_reader( zcl_hithub_persistence=>object_store( ) ) ).
         ENDIF.
         lv_upload_body = zcl_hithub_v2_ls_refs=>build(
           iv_repository_id = ls_upload_repository-id
           it_references    = lt_upload_references
-          iv_symrefs       = abap_true ).
+          it_ref_prefixes  = ls_refs_request-ref_prefixes
+          iv_symrefs       = ls_refs_request-symrefs
+          io_peeler        = lo_refs_peeler ).
         server->response->set_status(
           code = 200 reason = 'OK' ).
         server->response->set_content_type(
@@ -335,11 +343,11 @@ CLASS zcl_hithub_http IMPLEMENTATION.
         IF ls_fetch_request-valid = abap_true.
           DATA(lo_upload_store) = zcl_hithub_persistence=>object_store( ).
           DATA(lo_upload_reader) = NEW zcl_hithub_object_reader( lo_upload_store ).
-          DATA(lo_reachability) = NEW zcl_hithub_reachability( lo_upload_reader ).
-          DATA lt_upload_objects TYPE zcl_hithub_pack_codec=>ty_objects.
-          DATA lt_upload_keys TYPE zcl_hithub_reachability=>ty_keys.
+          DATA(lo_selection) = NEW zcl_hithub_fetch_selection(
+            io_reader        = lo_upload_reader
+            iv_repository_id = ls_upload_repository-id ).
+          DATA lv_upload_shallow_info TYPE xstring.
       DATA ls_upload_key TYPE zif_hithub_object_store=>ty_object_key.
-      DATA ls_upload_object TYPE zif_hithub_object_store=>ty_object.
       DATA lt_upload_common_haves TYPE zcl_hithub_v2_fetch=>ty_lines.
       DATA lv_upload_ack TYPE xstring.
       DATA lv_upload_oid TYPE string.
@@ -366,29 +374,20 @@ CLASS zcl_hithub_http IMPLEMENTATION.
             " offered more commits or gives up with done.
             lv_upload_body = lv_upload_ack.
           ELSE.
-            LOOP AT ls_fetch_request-wants INTO lv_upload_oid.
-              CLEAR ls_upload_key.
-              ls_upload_key-repository_id = ls_upload_repository-id.
-              ls_upload_key-algorithm = 'sha1'.
-              ls_upload_key-oid = lv_upload_oid.
-              lt_upload_keys = lo_reachability->walk( ls_upload_key ).
-              LOOP AT lt_upload_keys INTO ls_upload_key.
-                READ TABLE lt_upload_objects TRANSPORTING NO FIELDS
-                  WITH KEY key-repository_id = ls_upload_key-repository_id
-                    key-algorithm = ls_upload_key-algorithm key-oid = ls_upload_key-oid.
-                IF sy-subrc = 0.
-                  CONTINUE.
-                ENDIF.
-                ls_upload_object = lo_upload_reader->read( ls_upload_key ).
-                IF ls_upload_object-key-oid IS NOT INITIAL.
-                  APPEND ls_upload_object TO lt_upload_objects.
-                ENDIF.
-              ENDLOOP.
-            ENDLOOP.
-            lv_upload_body = lo_upload_codec->repack( lt_upload_objects ).
-            lv_upload_body = zcl_hithub_v2_fetch=>build_response( lv_upload_body ).
-            CONCATENATE lv_upload_ack lv_upload_body INTO lv_upload_body
-              IN BYTE MODE.
+            DATA(ls_upload_selection) = lo_selection->select(
+              is_request    = ls_fetch_request
+              it_references = lt_upload_references ).
+            IF ls_upload_selection-valid = abap_true.
+              IF ls_fetch_request-deepen = abap_true.
+                lv_upload_shallow_info = zcl_hithub_v2_fetch=>build_shallow_info(
+                  it_shallows   = ls_upload_selection-shallows
+                  it_unshallows = ls_upload_selection-unshallows ).
+              ENDIF.
+              lv_upload_body = lo_upload_codec->repack( ls_upload_selection-objects ).
+              lv_upload_body = zcl_hithub_v2_fetch=>build_response( lv_upload_body ).
+              CONCATENATE lv_upload_ack lv_upload_shallow_info lv_upload_body
+                INTO lv_upload_body IN BYTE MODE.
+            ENDIF.
           ENDIF.
         ENDIF.
         IF lv_upload_body IS NOT INITIAL.
@@ -542,7 +541,9 @@ CLASS zcl_hithub_http IMPLEMENTATION.
           iv_head_oid      = ls_head-oid
           iv_head_ref      = lv_head_ref
           iv_repository_id = ls_repository-id
-          it_references    = lt_references ).
+          it_references    = lt_references
+          io_peeler        = NEW zcl_hithub_tag_peeler(
+            NEW zcl_hithub_object_reader( zcl_hithub_persistence=>object_store( ) ) ) ).
       ENDIF.
       IF lv_body IS NOT INITIAL.
         server->response->set_status(

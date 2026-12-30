@@ -67,9 +67,29 @@ the OpenAPI contract revision is tracked separately in
 - The pull-request tabs carry counts: the conversation count of reviews and
   comments, the number of commits the source adds over the target, the number
   of changed files, and the comparison's `+`/`−` line totals.
+- abapGit's protocol v2 client works. The v2 advertisement starts with the
+  `# service=git-upload-pack` line abapGit looks for, and `fetch` accepts
+  `deepen`, `deepen-since`, `deepen-not`, `deepen-relative`, `shallow` and
+  `filter blob:none`. With native Git this gives `git clone --depth`,
+  `git fetch --unshallow` and `git clone --filter=blob:none`. Shallow and
+  filtered fetches need protocol v2.
+- Annotated tags are advertised with the object they point at: a
+  `refs/tags/<name>^{}` line over protocol v0, and `peeled:<oid>` in `ls-refs`
+  over v2 when the client asks for it.
 
 ### Fixed
 
+- A push no longer loses objects. A file or directory of 128 bytes or more that
+  Git sent as a delta was stored as an empty object under another id, and the
+  push was reported as successful; cloning the repository then failed with
+  "did not receive expected object". Copies from beyond the first 64 KiB of a
+  delta base could also read the wrong place. A pack with a delta that cannot
+  be applied is now refused. Objects lost earlier are not restored: push the
+  history again to a new repository.
+- Pushing from a shallow clone works; the `shallow` lines Git sends first were
+  taken for a malformed command.
+- `ls-refs` applies `ref-prefix`, and returns the target of `HEAD` only when the
+  client asks for it.
 - Git clone, fetch and push find a repository whatever the case of its name in
   the URL, as the REST API already did. A repository created as `Repo-ABC` is
   stored as `repo-abc`, and `Repo-ABC.git` was answered with `404`.
@@ -77,8 +97,7 @@ the OpenAPI contract revision is tracked separately in
   the service is not installed at the host root.
 - A plain `git clone`, `git fetch` or `git pull` works. Git speaks protocol v2
   by default and every v2 command was answered with `400`, so only clients
-  forced to an older protocol could read a repository. Shallow fetches are not
-  implemented and are no longer advertised.
+  forced to an older protocol could read a repository.
 - `git pull` over protocol v0 no longer hangs when the local branch has commits
   the server does not know: the pack is held back until the client is done
   negotiating, and `multi_ack_detailed` is implemented and advertised.

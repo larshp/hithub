@@ -5,11 +5,18 @@ CLASS zcl_hithub_v2_fetch DEFINITION
     TYPES:
       ty_lines TYPE STANDARD TABLE OF string WITH EMPTY KEY,
       BEGIN OF ty_request,
-        wants    TYPE ty_lines,
-        haves    TYPE ty_lines,
-        features TYPE ty_lines,
-        saw_done TYPE abap_bool,
-        valid    TYPE abap_bool,
+        wants           TYPE ty_lines,
+        haves           TYPE ty_lines,
+        shallows        TYPE ty_lines,
+        features        TYPE ty_lines,
+        deepen          TYPE abap_bool,
+        depth           TYPE int8,
+        deepen_relative TYPE abap_bool,
+        deepen_since    TYPE int8,
+        deepen_not      TYPE ty_lines,
+        omit_blobs      TYPE abap_bool,
+        saw_done        TYPE abap_bool,
+        valid           TYPE abap_bool,
       END OF ty_request.
 
     CLASS-METHODS parse
@@ -24,6 +31,13 @@ CLASS zcl_hithub_v2_fetch DEFINITION
       RETURNING
         VALUE(rv_response) TYPE xstring.
 
+    CLASS-METHODS build_shallow_info
+      IMPORTING
+        it_shallows        TYPE ty_lines
+        it_unshallows      TYPE ty_lines
+      RETURNING
+        VALUE(rv_response) TYPE xstring.
+
     "! Without a common commit the response ends here, otherwise the packfile
     "! section follows.
     CLASS-METHODS build_acknowledgments
@@ -31,6 +45,14 @@ CLASS zcl_hithub_v2_fetch DEFINITION
         it_common_haves    TYPE ty_lines
       RETURNING
         VALUE(rv_response) TYPE xstring.
+
+  PRIVATE SECTION.
+    "! Returns zero for anything but a positive number.
+    CLASS-METHODS positive_number
+      IMPORTING
+        iv_text          TYPE string
+      RETURNING
+        VALUE(rv_number) TYPE int8.
 
 ENDCLASS.
 
@@ -131,6 +153,46 @@ CLASS zcl_hithub_v2_fetch IMPLEMENTATION.
             RETURN.
           ENDIF.
           APPEND lv_argument TO rs_request-haves.
+        WHEN 'shallow'.
+          IF zcl_hithub_oid_validator=>is_valid(
+              iv_algorithm = 'sha1' iv_oid = lv_argument ) = abap_false.
+            CLEAR rs_request.
+            RETURN.
+          ENDIF.
+          APPEND lv_argument TO rs_request-shallows.
+        WHEN 'deepen'.
+          rs_request-deepen = abap_true.
+          rs_request-depth = positive_number( lv_argument ).
+          IF rs_request-depth = 0.
+            CLEAR rs_request.
+            RETURN.
+          ENDIF.
+        WHEN 'deepen-since'.
+          rs_request-deepen = abap_true.
+          rs_request-deepen_since = positive_number( lv_argument ).
+          IF rs_request-deepen_since = 0.
+            CLEAR rs_request.
+            RETURN.
+          ENDIF.
+        WHEN 'deepen-not'.
+          IF lv_argument IS INITIAL.
+            CLEAR rs_request.
+            RETURN.
+          ENDIF.
+          rs_request-deepen = abap_true.
+          APPEND lv_argument TO rs_request-deepen_not.
+        WHEN 'deepen-relative'.
+          IF lv_argument IS NOT INITIAL.
+            CLEAR rs_request.
+            RETURN.
+          ENDIF.
+          rs_request-deepen_relative = abap_true.
+        WHEN 'filter'.
+          IF lv_argument <> 'blob:none'.
+            CLEAR rs_request.
+            RETURN.
+          ENDIF.
+          rs_request-omit_blobs = abap_true.
         WHEN 'done'.
           IF lv_argument IS NOT INITIAL.
             CLEAR rs_request.
@@ -155,7 +217,47 @@ CLASS zcl_hithub_v2_fetch IMPLEMENTATION.
       CLEAR rs_request.
       RETURN.
     ENDIF.
+    " A depth cannot be combined with the other ways to cut the history off.
+    IF rs_request-depth > 0 AND ( rs_request-deepen_since > 0
+        OR rs_request-deepen_not IS NOT INITIAL ).
+      CLEAR rs_request.
+      RETURN.
+    ENDIF.
     rs_request-valid = abap_true.
+  ENDMETHOD.
+
+  METHOD positive_number.
+    CLEAR rv_number.
+    IF iv_text IS INITIAL OR strlen( iv_text ) > 18
+        OR iv_text CN '0123456789'.
+      RETURN.
+    ENDIF.
+    rv_number = iv_text.
+  ENDMETHOD.
+
+  METHOD build_shallow_info.
+    DATA lt_lines TYPE ty_lines.
+    DATA lv_line TYPE string.
+    DATA lv_oid TYPE string.
+    DATA lv_text TYPE xstring.
+    DATA lv_packet TYPE xstring.
+
+    CLEAR rv_response.
+    APPEND 'shallow-info' TO lt_lines.
+    LOOP AT it_shallows INTO lv_oid.
+      APPEND |shallow { lv_oid }| TO lt_lines.
+    ENDLOOP.
+    LOOP AT it_unshallows INTO lv_oid.
+      APPEND |unshallow { lv_oid }| TO lt_lines.
+    ENDLOOP.
+    LOOP AT lt_lines INTO lv_line.
+      lv_text = cl_abap_codepage=>convert_to(
+        source = lv_line && cl_abap_char_utilities=>newline ).
+      lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
+      CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.
+    ENDLOOP.
+    lv_packet = cl_abap_codepage=>convert_to( source = '0001' ).
+    CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.
   ENDMETHOD.
 
   METHOD build_response.

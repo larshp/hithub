@@ -198,6 +198,15 @@ CLASS ltcl_test DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
     METHODS rejects_pack_over_limit FOR TESTING RAISING cx_static_check.
     METHODS promotes_before_ref_save FOR TESTING RAISING cx_static_check.
     METHODS unpacks_delta_objects FOR TESTING RAISING cx_static_check.
+    METHODS rejects_unusable_delta FOR TESTING RAISING cx_static_check.
+    "! A pack with the blob abcdef and a delta of 11 bytes against it.
+    METHODS delta_pack
+      IMPORTING
+        iv_delta       TYPE xstring
+      RETURNING
+        VALUE(rv_pack) TYPE xstring
+      RAISING
+        cx_static_check.
 
     "! receive( ) commits once it accepts a pack, so the objects and the
     "! ref outlive the rollback ABAP Unit does after each test method and
@@ -628,17 +637,39 @@ CLASS ltcl_test IMPLEMENTATION.
   METHOD unpacks_delta_objects.
     DATA(lo_compression) = NEW lcl_pack_compression( ).
     DATA(lo_codec) = NEW zcl_hithub_pack_codec( lo_compression ).
-    DATA lt_objects TYPE zcl_hithub_pack_codec=>ty_objects.
     DATA ls_object TYPE zif_hithub_object_store=>ty_object.
     DATA lt_unpacked TYPE zcl_hithub_pack_codec=>ty_objects.
+
+    lt_unpacked = lo_codec->unpack(
+      iv_pack          = delta_pack( CONV xstring( '060990030358595A910303' ) )
+      iv_repository_id = 'pack-delta-repository' ).
+
+    cl_abap_unit_assert=>assert_equals( act = lines( lt_unpacked ) exp = 2 ).
+    READ TABLE lt_unpacked INTO ls_object INDEX 2.
+    cl_abap_unit_assert=>assert_equals( act = ls_object-type exp = 'blob' ).
+    cl_abap_unit_assert=>assert_equals(
+      act = ls_object-payload
+      exp = cl_abap_codepage=>convert_to( source = 'abcXYZdef' ) ).
+  ENDMETHOD.
+
+  METHOD rejects_unusable_delta.
+    DATA(lo_compression) = NEW lcl_pack_compression( ).
+    DATA(lo_codec) = NEW zcl_hithub_pack_codec( lo_compression ).
+
+    " The delta is made for a base of seven bytes. An empty object must not
+    " take the place of the one that cannot be restored.
+    cl_abap_unit_assert=>assert_initial( lo_codec->unpack(
+      iv_pack          = delta_pack( CONV xstring( '070990030358595A910303' ) )
+      iv_repository_id = 'pack-delta-repository' ) ).
+  ENDMETHOD.
+
+  METHOD delta_pack.
     DATA lv_header TYPE xstring.
     DATA lv_base_entry TYPE xstring.
     DATA lv_delta_entry TYPE xstring.
     DATA lv_base TYPE xstring.
-    DATA lv_delta TYPE xstring.
     DATA lv_pack_body TYPE xstring.
     DATA lv_digest TYPE xstring.
-    DATA lv_pack TYPE xstring.
     DATA lv_f0 TYPE xstring.
     DATA lv_size_06 TYPE xstring.
     DATA lv_size_0b TYPE xstring.
@@ -647,7 +678,6 @@ CLASS ltcl_test IMPLEMENTATION.
     DATA lv_distance TYPE xstring.
 
     lv_base = cl_abap_codepage=>convert_to( source = 'abcdef' ).
-    lv_delta = CONV xstring( '060990030358595A910303' ).
     lv_f0 = CONV xstring( 'F0' ).
     lv_size_06 = CONV xstring( '06' ).
     lv_size_0b = CONV xstring( '0B' ).
@@ -656,27 +686,17 @@ CLASS ltcl_test IMPLEMENTATION.
     lv_distance = CONV xstring( '09' ).
     CONCATENATE lv_f0 lv_size_06 lv_base
       INTO lv_base_entry IN BYTE MODE.
-    CONCATENATE lv_f0 lv_size_0b lv_delta
+    CONCATENATE lv_f0 lv_size_0b iv_delta
       INTO lv_delta_entry IN BYTE MODE.
     CONCATENATE lv_base_header lv_base_entry
       lv_delta_header lv_distance lv_delta_entry
       INTO lv_pack_body IN BYTE MODE.
     lv_header = zcl_hithub_pack_header=>build( 2 ).
-    CONCATENATE lv_header lv_pack_body INTO lv_pack IN BYTE MODE.
+    CONCATENATE lv_header lv_pack_body INTO rv_pack IN BYTE MODE.
     cl_abap_message_digest=>calculate_hash_for_raw(
-      EXPORTING if_algorithm = 'sha1' if_data = lv_pack
+      EXPORTING if_algorithm = 'sha1' if_data = rv_pack
       IMPORTING ef_hashxstring = lv_digest ).
-    CONCATENATE lv_pack lv_digest INTO lv_pack IN BYTE MODE.
-
-    lt_unpacked = lo_codec->unpack(
-      iv_pack = lv_pack iv_repository_id = 'pack-delta-repository' ).
-
-    cl_abap_unit_assert=>assert_equals( act = lines( lt_unpacked ) exp = 2 ).
-    READ TABLE lt_unpacked INTO ls_object INDEX 2.
-    cl_abap_unit_assert=>assert_equals( act = ls_object-type exp = 'blob' ).
-    cl_abap_unit_assert=>assert_equals(
-      act = ls_object-payload
-      exp = cl_abap_codepage=>convert_to( source = 'abcXYZdef' ) ).
+    CONCATENATE rv_pack lv_digest INTO rv_pack IN BYTE MODE.
   ENDMETHOD.
 
 ENDCLASS.
