@@ -6,7 +6,7 @@ const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {
     ...process.env,
     HITHUB_PORT: String(port),
-    HITHUB_RATE_LIMIT: "2",
+    HITHUB_RATE_LIMIT: "3",
     HITHUB_RATE_WINDOW_MS: "60000",
     HITHUB_BODY_LIMIT: "1b",
   },
@@ -35,6 +35,18 @@ try {
     throw new Error(`request-size limit returned ${oversized.status}`);
   }
 
+  // A chunked body does not announce its length.
+  const chunked = await fetch(`${baseUrl}/api/repos`, {
+    method: "POST",
+    headers: {"content-type": "application/json"},
+    body: new Blob(["{}"]).stream(),
+    duplex: "half",
+  });
+  if (chunked.status !== 413) {
+    throw new Error(`chunked request-size limit returned ${chunked.status}`);
+  }
+
+  // The refused requests count as well.
   const limited = await fetch(`${baseUrl}/health`);
   if (limited.status !== 429
       || !limited.headers.get("retry-after")) {

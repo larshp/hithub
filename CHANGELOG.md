@@ -121,6 +121,13 @@ the OpenAPI contract revision is tracked separately in
 
 ### Changed
 
+- Request policies moved from the local Node server into ABAP.
+  `ZCL_HITHUB_HTTP_GUARD` now assigns the request ID, sends the content
+  security policy and applies CORS, the rate limit, the CSRF check and the body
+  limit. `/live` and `/ready` are routes of `ZCL_HITHUB_HTTP`. An installed SAP
+  service therefore sends `Content-Security-Policy` and `X-Request-ID` too and
+  answers both probes below its node; the other policies stay off there. The
+  seed data of the local server is in `server/seed.mjs`.
 - The browser UI is installed and served by ABAP instead of the local Node
   process. `index.html`, `app.js` and `styles.css` moved from `web/` into
   `src/frontend/` as abapGit `SMIM` objects in the new `ZHITHUB_FRONTEND`

@@ -61,16 +61,23 @@ HITHUB_PORT=3000 npm start
 
 Open <http://127.0.0.1:3000/sap/zhithub/>, the same path as the SICF node on an
 SAP system. The browser UI, `/health`, the REST API (`/api`) and the Git Smart
-HTTP routes (`/{repository}.git`) are below that path. The probes `/live`,
-`/ready` and `/metrics` belong to the local server and are at the root. Local development has no built-in user directory and
-uses the fixed local actor unless an approved test adapter supplies another
-context.
+HTTP routes (`/{repository}.git`) are below that path. The application also
+answers at the root, which is where the probes `/live` and `/ready` are usually
+read. `/metrics` belongs to the local server and is only at the root. Local
+development has no built-in user directory and uses the fixed local actor
+unless an approved test adapter supplies another context.
+
+`server/index.mjs` only hosts the application: it starts the runtime, reads
+request bodies, and handles timeouts, concurrency, logs and metrics. Request
+behavior belongs in ABAP. The policies around a request, such as CORS, CSRF,
+the rate limit and the content security policy, are in
+`ZCL_HITHUB_HTTP_GUARD`.
 
 Useful development settings are documented in the [deployment topology
 guide](deployment-topology.md), including CORS, cookie-authenticated CSRF,
 request limits, timeouts and single-process limitations. To seed a temporary
 empty repository or fixture repository for native Git checks, use the same
-environment variables as the test scripts:
+environment variables as the test scripts. `server/seed.mjs` writes the rows:
 
 ```sh
 HITHUB_PORT=3000 HITHUB_EMPTY_REPOSITORY=demo npm start

@@ -28,6 +28,16 @@ CLASS zcl_hithub_http_router IMPLEMENTATION.
       RETURN.
     ENDIF.
 
+    IF iv_path = '/live'.
+      rs_route-kind = 'live'.
+      RETURN.
+    ENDIF.
+
+    IF iv_path = '/ready'.
+      rs_route-kind = 'ready'.
+      RETURN.
+    ENDIF.
+
     FIND REGEX '^/(.*)\.git/git-upload-pack$' IN iv_path
       SUBMATCHES rs_route-repository_name.
     IF sy-subrc = 0 AND rs_route-repository_name IS NOT INITIAL.
