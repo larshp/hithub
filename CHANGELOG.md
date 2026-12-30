@@ -15,10 +15,9 @@ the OpenAPI contract revision is tracked separately in
 - Repository, reference, object, pull-request, review, issue, comment, label,
   activity and audit workflows through REST and the web UI.
 - Safe compare-and-swap reference updates, repository locking, quarantine
-  promotion, merge strategies, idempotent merge results, and race checks.
+  promotion, merge commits, idempotent merge results, and race checks.
 - Structured logs, request correlation IDs, metrics, health/readiness probes,
-  quotas, rate limits, timeouts, back-pressure, reachability GC, grace periods,
-  and dry-run GC reporting.
+  quotas, rate limits, timeouts, and back-pressure.
 - SAP ICF, DDIC, local setup, administrator, backup/restore, upgrade,
   capability, and API compatibility documentation.
 - `GET /api/repos/{repo}/compare` returns a three-dot comparison between two
@@ -68,6 +67,15 @@ the OpenAPI contract revision is tracked separately in
 - The pull-request tabs carry counts: the conversation count of reviews and
   comments, the number of commits the source adds over the target, the number
   of changed files, and the comparison's `+`/`−` line totals.
+
+### Fixed
+
+- Merging a pull request performs a three-way merge. It used to take the source
+  branch's tree as the result, which silently dropped every change the target
+  branch had gained since the branches diverged. A file changed on both sides
+  is now refused with `409` naming the file.
+- Directories in natively pushed trees are recognised, and trees written by
+  HitHub use Git's canonical `40000` directory mode instead of `040000`.
 
 ### Changed
 
@@ -148,7 +156,7 @@ the OpenAPI contract revision is tracked separately in
   `ZCL_HITHUB_PACK_BASE_RESOLVER=>READ`, `ZCL_HITHUB_PACK_TRAILER=>IS_VALID`,
   `ZCL_HITHUB_RECEIVE_TARGET=>IS_VALID_TARGET`,
   `ZCL_HITHUB_REF_UPDATE_POLICY=>OLD_OID_MATCHES` and
-  `ZCL_HITHUB_FAST_FORWARD=>ALLOWS_UPDATE`. abaplint's `uncaught_exception`
+  `ZCL_HITHUB_FAST_FORWARD=>ALLOWS_UPDATE` (since removed). abaplint's `uncaught_exception`
   rule is enabled, so the 99 findings this uncovered cannot come back.
 
 ### Documentation

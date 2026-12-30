@@ -2,6 +2,7 @@ CLASS ltcl_test DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
 
   PRIVATE SECTION.
     METHODS preserves_copy_invariants FOR TESTING RAISING cx_static_check.
+    METHODS rejects_bad_delta FOR TESTING RAISING cx_static_check.
 
 ENDCLASS.
 
@@ -28,6 +29,32 @@ CLASS ltcl_test IMPLEMENTATION.
         iv_base = lv_base iv_delta = lv_delta ).
       cl_abap_unit_assert=>assert_equals( act = lv_result exp = lv_base ).
     ENDDO.
+  ENDMETHOD.
+
+  METHOD rejects_bad_delta.
+    DATA lv_base TYPE xstring.
+    DATA lv_result TYPE xstring.
+
+    lv_base = cl_abap_codepage=>convert_to( source = 'abcdef' ).
+    lv_result = zcl_hithub_delta_codec=>apply(
+      iv_base = lv_base iv_delta = CONV xstring( '060A910303910303' ) ).
+    cl_abap_unit_assert=>assert_initial( act = lv_result ).
+    lv_result = zcl_hithub_delta_codec=>apply(
+      iv_base = lv_base iv_delta = CONV xstring( '060381' ) ).
+    cl_abap_unit_assert=>assert_initial( act = lv_result ).
+    lv_result = zcl_hithub_delta_codec=>apply(
+      iv_base = lv_base iv_delta = CONV xstring( '060390' ) ).
+    cl_abap_unit_assert=>assert_initial( act = lv_result ).
+    lv_result = zcl_hithub_delta_codec=>apply(
+      iv_base            = lv_base
+      iv_delta           = CONV xstring( '060990030358595A910303' )
+      iv_max_result_size = 8 ).
+    cl_abap_unit_assert=>assert_initial( act = lv_result ).
+    lv_result = zcl_hithub_delta_codec=>apply(
+      iv_base = lv_base
+      iv_delta = CONV xstring( '060990030358595A910303' )
+      iv_delta_depth = 2 iv_max_delta_depth = 1 ).
+    cl_abap_unit_assert=>assert_initial( act = lv_result ).
   ENDMETHOD.
 
 ENDCLASS.

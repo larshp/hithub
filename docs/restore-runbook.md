@@ -5,8 +5,8 @@
 1. Declare the incident, assign a recovery lead and record the target recovery
    point and acceptable data-loss window.
 2. Prevent writes to the affected service at the SAP ICF/gateway boundary. Do
-   not begin a restore while Git receive-pack, merge, purge or garbage
-   collection work is active.
+   not begin a restore while Git receive-pack, merge or purge work
+   is active.
 3. Provision an isolated restore system/client or local workspace with the
    same compatible SAP/open-abap and HitHub versions.
 

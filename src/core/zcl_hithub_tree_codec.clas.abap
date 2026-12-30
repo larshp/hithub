@@ -47,7 +47,9 @@ CLASS zcl_hithub_tree_codec IMPLEMENTATION.
     LOOP AT it_entries INTO DATA(ls_entry).
       CLEAR ls_sorted.
       ls_sorted-entry = ls_entry.
-      IF ls_entry-mode = '040000'.
+      IF ls_entry-mode = '040000' OR ls_entry-mode = '40000'.
+        " Git stores the directory mode without the leading zero.
+        ls_sorted-entry-mode = '40000'.
         ls_sorted-sort_key = ls_entry-name && '/'.
       ELSE.
         ls_sorted-sort_key = ls_entry-name.
@@ -109,6 +111,10 @@ CLASS zcl_hithub_tree_codec IMPLEMENTATION.
       IF ls_entry-mode IS INITIAL OR ls_entry-name IS INITIAL.
         CLEAR rt_entries.
         RETURN.
+      ENDIF.
+
+      IF ls_entry-mode = '40000'.
+        ls_entry-mode = '040000'.
       ENDIF.
 
       lv_oid_offset = lv_name_end + 1.

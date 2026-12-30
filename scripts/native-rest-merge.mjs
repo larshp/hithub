@@ -1,6 +1,6 @@
 import {promisify} from "node:util";
 import {execFile} from "node:child_process";
-import {mkdtemp, rm, writeFile} from "node:fs/promises";
+import {mkdir, mkdtemp, rm, writeFile} from "node:fs/promises";
 import {spawn} from "node:child_process";
 
 const run = promisify(execFile);
@@ -32,17 +32,42 @@ async function request(path, options) {
 }
 
 async function pushAndVerify(ref, oid) {
-  try {
-    await git(["push", "-q", "origin", `HEAD:${ref}`], workspace);
-  } catch (_error) {
-    // The local receive-pack client can report a status framing error after
-    // the server has committed the ref. Verify the durable state explicitly.
-  }
+  await git(["push", "-q", "origin", `HEAD:${ref}`], workspace);
   const listed = await request(`/api/repos/${repository}/branches`);
   if (listed.response.status !== 200
       || !listed.body.some((item) => item.name === ref && item.oid === oid)) {
     throw new Error(`native push did not persist ${ref}`);
   }
+}
+
+async function openPullRequest(sourceRef, baseOid, headOid) {
+  const pull = await request(`/api/repos/${repository}/pulls`, {
+    method: "POST",
+    headers: {"content-type": "application/json"},
+    body: JSON.stringify({
+      source_ref: sourceRef,
+      target_ref: "refs/heads/main",
+      base_oid: baseOid,
+      head_oid: headOid,
+    }),
+  });
+  if (pull.response.status !== 201 || pull.body?.state !== "draft"
+      || !/^[0-9]+$/.test(pull.body?.id || "")) {
+    throw new Error("REST pull-request creation failed");
+  }
+  const pullId = pull.body.id;
+  const ready = await request(
+    `/api/repos/${repository}/pulls/${pullId}`,
+    {
+      method: "PATCH",
+      headers: {"content-type": "application/json", "if-match": '"1"'},
+      body: JSON.stringify({state: "open"}),
+    },
+  );
+  if (ready.response.status !== 200 || ready.body?.state !== "open") {
+    throw new Error("REST pull-request ready transition failed");
+  }
+  return pullId;
 }
 
 try {
@@ -66,48 +91,41 @@ try {
   }
 
   workspace = await mkdtemp("/tmp/hithub-native-rest-merge-");
-  await git(["init", "-q", "-b", "main"], workspace);
+  await git(["-c", "protocol.version=0", "clone", "-q", remote, "."], workspace);
+  await git(["config", "core.autocrlf", "false"], workspace);
+  await git(["config", "protocol.version", "0"], workspace);
   await git(["config", "user.name", "Merge Tester"], workspace);
   await git(["config", "user.email", "merge@example.test"], workspace);
+  await mkdir(`${workspace}/src/deep`, {recursive: true});
   await writeFile(`${workspace}/README.md`, "base\n");
-  await git(["add", "README.md"], workspace);
+  await writeFile(`${workspace}/src/a.txt`, "a\n");
+  await writeFile(`${workspace}/src/deep/b.txt`, "b\n");
+  await writeFile(`${workspace}/src/deep.txt`, "sorts before the directory\n");
+  await git(["add", "."], workspace);
   await git(["commit", "-q", "-m", "base"], workspace);
-  await git(["remote", "add", "origin", remote], workspace);
-  const base = (await git(["rev-parse", "HEAD"], workspace)).stdout.trim();
-  await pushAndVerify("refs/heads/main", base);
+  const fork = (await git(["rev-parse", "HEAD"], workspace)).stdout.trim();
+  await pushAndVerify("refs/heads/main", fork);
   await git(["checkout", "-q", "-b", "feature"], workspace);
   await writeFile(`${workspace}/README.md`, "rest merged feature\n");
-  await git(["add", "README.md"], workspace);
+  await writeFile(`${workspace}/src/deep/b.txt`, "b from feature\n");
+  await git(["add", "."], workspace);
   await git(["commit", "-q", "-m", "feature"], workspace);
   const head = (await git(["rev-parse", "HEAD"], workspace)).stdout.trim();
   await pushAndVerify("refs/heads/feature", head);
 
-  const pull = await request(`/api/repos/${repository}/pulls`, {
-    method: "POST",
-    headers: {"content-type": "application/json"},
-    body: JSON.stringify({
-      source_ref: "refs/heads/feature",
-      target_ref: "refs/heads/main",
-      base_oid: base,
-      head_oid: head,
-    }),
-  });
-  if (pull.response.status !== 201 || pull.body?.state !== "draft"
-      || !/^[0-9]+$/.test(pull.body?.id || "")) {
-    throw new Error("REST pull-request creation failed");
-  }
-  const pullId = pull.body.id;
-  const ready = await request(
-    `/api/repos/${repository}/pulls/${pullId}`,
-    {
-      method: "PATCH",
-      headers: {"content-type": "application/json", "if-match": '"1"'},
-      body: JSON.stringify({state: "open"}),
-    },
-  );
-  if (ready.response.status !== 200 || ready.body?.state !== "open") {
-    throw new Error("REST pull-request ready transition failed");
-  }
+  // main moves on after the branches diverged; the merge has to keep that.
+  await git(["checkout", "-q", "main"], workspace);
+  await writeFile(`${workspace}/src/a.txt`, "a from main\n");
+  await writeFile(`${workspace}/main.txt`, "main only\n");
+  await git(["add", "."], workspace);
+  await git(["commit", "-q", "-m", "main moves on"], workspace);
+  const base = (await git(["rev-parse", "HEAD"], workspace)).stdout.trim();
+  await pushAndVerify("refs/heads/main", base);
+  await git(["checkout", "-q", "--detach"], workspace);
+  await git(["merge", "-q", "--no-ff", "-m", "reference merge", head], workspace);
+  const expectedTree = (await git(["rev-parse", "HEAD^{tree}"], workspace)).stdout.trim();
+
+  const pullId = await openPullRequest("refs/heads/feature", base, head);
   const merged = await request(
     `/api/repos/${repository}/pulls/${pullId}/merge`,
     {
@@ -141,7 +159,37 @@ try {
       || !parents.includes(base) || !parents.includes(head)) {
     throw new Error("native clone did not validate the REST-created merge commit");
   }
-  console.log("Native Git validated the REST-created merge");
+  const mergedTree = (await git(["rev-parse", `${mergedOid}^{tree}`], clone)).stdout.trim();
+  if (mergedTree !== expectedTree) {
+    throw new Error(`merged tree ${mergedTree} differs from native Git's ${expectedTree}`);
+  }
+  await git(["fsck", "--strict"], clone);
+
+  // Both sides change README.md: the merge is refused and main stays put.
+  await git(["checkout", "-q", "-b", "conflict", fork], workspace);
+  await writeFile(`${workspace}/README.md`, "conflicting\n");
+  await git(["add", "."], workspace);
+  await git(["commit", "-q", "-m", "conflict"], workspace);
+  const conflictHead = (await git(["rev-parse", "HEAD"], workspace)).stdout.trim();
+  await pushAndVerify("refs/heads/conflict", conflictHead);
+  const conflictId = await openPullRequest("refs/heads/conflict", mergedOid, conflictHead);
+  const refused = await request(
+    `/api/repos/${repository}/pulls/${conflictId}/merge`,
+    {
+      method: "PUT",
+      headers: {"content-type": "application/json"},
+      body: JSON.stringify({clean: true, expected_head_oid: conflictHead}),
+    },
+  );
+  if (refused.response.status !== 409
+      || refused.body?.detail !== "merge conflict in README.md") {
+    throw new Error(`conflicting merge returned ${refused.response.status} ${JSON.stringify(refused.body)}`);
+  }
+  const after = await request(`/api/repos/${repository}/branches`);
+  if (!after.body.some((item) => item.name === "refs/heads/main" && item.oid === mergedOid)) {
+    throw new Error("a refused merge moved main");
+  }
+  console.log("Native Git validated the REST-created merge and conflict refusal");
 } finally {
   child.kill("SIGTERM");
   if (workspace) await rm(workspace, {recursive: true, force: true});

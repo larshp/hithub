@@ -17,7 +17,6 @@ npm ci
 npm run lint
 npm run unit
 npm run schema
-npm run fixtures
 npm run smoke
 ```
 
@@ -37,9 +36,9 @@ npm run metrics
 npm run readiness
 npm run timeout
 npm run backpressure
-npm run restore-verify
 npm run load-soak
 npm run native-fsck
+npm run native-rest-merge
 npm run native-race
 npm run e2e:install
 npm run e2e

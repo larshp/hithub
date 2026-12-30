@@ -678,8 +678,9 @@ CLASS zcl_hithub_http IMPLEMENTATION.
                 iv_clean = lv_merge_clean ).
               IF ls_merge_result-success = abap_false.
                 DATA lv_merge_status TYPE i.
-                IF ls_merge_result-reason CS 'stale'
-                    OR ls_merge_result-reason CS 'references'.
+                IF ls_merge_result-reason = 'merge request head is stale'
+                    OR ls_merge_result-reason =
+                      'merge request references are stale'.
                   lv_merge_status = 412.
                 ELSEIF ls_merge_result-reason = 'pull request was not found'.
                   lv_merge_status = 404.

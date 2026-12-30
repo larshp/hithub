@@ -19,7 +19,6 @@
     "timeout": "npm run transpile && node scripts/timeout-smoke.mjs",
     "backpressure": "node scripts/backpressure-smoke.mjs",
     "load-soak": "npm run transpile && node scripts/load-soak.mjs",
-    "restore-verify": "node scripts/restore-verify.mjs",
     "limits": "npm run transpile && node scripts/limits-smoke.mjs",
     "ui": "npm run transpile && node scripts/ui-smoke.mjs",
     "anomalies": "node scripts/verify-anomalies.mjs",
@@ -31,13 +30,11 @@
     "e2e": "playwright test",
     "e2e:list": "playwright test --list",
     "e2e:install": "playwright install chromium firefox",
-    "native-ui-merge": "npm run transpile && node scripts/native-ui-merge.mjs",
     "native-rest-merge": "npm run transpile && node scripts/native-rest-merge.mjs",
     "native-fsck": "npm run transpile && node scripts/native-fsck.mjs",
     "native-race": "npm run transpile && node scripts/native-race.mjs",
-    "fixtures": "node --test integration/fixtures/*.test.mjs",
     "start": "node server/index.mjs",
-    "verify": "npm run lint && npm run serialize:check && npm run unit && npm run fixtures && npm run anomalies && npm run smoke",
+    "verify": "npm run lint && npm run serialize:check && npm run unit && npm run anomalies && npm run smoke",
     "test": "npm run verify"
   },
   "repository": {

@@ -10,10 +10,10 @@ is MVP only when its corresponding checklist completion checks pass in CI.
 | Git transport | Stateless Smart HTTP v0/v1 clone, fetch, push, branch and tag updates | Native Git, abapGit | Native Git and abapGit interoperability matrix; packet traces |
 | Git data | Blob, tree, commit, annotated tag, loose objects, pack files, deltas, reachability, refs | REST, web UI, Git transport | Native Git byte/golden fixtures, malformed-input and `git fsck --strict` tests |
 | Repository browsing | Branches, tags, commits, trees, blobs, raw files, comparisons, and unified/split diffs | Web UI, REST | Fixture repository browsing and comparison tests |
-| Pull requests | Open/closed/merged states, drafts, reviews, comments, mergeability, and safe merge commits | REST, web UI | Domain, concurrency, merge, and native Git fetch tests |
+| Pull requests | Open/closed/merged states, drafts, reviews, comments, and safe merge commits | REST, web UI | Domain, concurrency, merge, and native Git fetch tests |
 | Issues | Issue lifecycle, comments, free-form actor labels, labels, and shared timeline | REST, web UI | Equivalent UI/REST workflow tests and deterministic timelines |
 | Security boundary | Whole-service protection supplied by SAP ICF or an upstream gateway | Deployment configuration | Deployment/access documentation and security tests |
-| Operations | Logs, correlation IDs, metrics, health/readiness, limits, backup/restore, and garbage collection | Runtime/admin docs | Threat, resilience, load/restore, and injected-failure tests |
+| Operations | Logs, correlation IDs, metrics, health/readiness, limits, and backup/restore | Runtime/admin docs | Threat, resilience, load, and injected-failure tests |
 
 ## Explicit non-goals for the MVP
 

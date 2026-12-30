@@ -1179,7 +1179,11 @@ components:
       additionalProperties: false
       properties:
         expected_head_oid: {type: string, minLength: 1, maxLength: 64}
-        clean: {type: boolean}
+        clean:
+          type: boolean
+          description: >-
+            Must be true. The server still merges the trees itself and answers
+            409 when both branches changed the same file.
         message: {type: string, minLength: 1, maxLength: 255}
         author: {type: string, minLength: 1, maxLength: 255}
         committer: {type: string, minLength: 1, maxLength: 255}

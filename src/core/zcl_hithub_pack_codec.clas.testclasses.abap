@@ -1,3 +1,18 @@
+CLASS lcl_receive_context DEFINITION.
+  PUBLIC SECTION.
+    INTERFACES zif_hithub_request_context.
+ENDCLASS.
+
+CLASS lcl_receive_context IMPLEMENTATION.
+  METHOD zif_hithub_request_context~actor_label.
+    rv_actor = 'actor-1'.
+  ENDMETHOD.
+
+  METHOD zif_hithub_request_context~correlation_id.
+    rv_correlation_id = 'correlation-1'.
+  ENDMETHOD.
+ENDCLASS.
+
 CLASS lcl_pack_compression DEFINITION.
 
   PUBLIC SECTION.
@@ -527,8 +542,7 @@ CLASS ltcl_test IMPLEMENTATION.
     DATA(lo_quarantine) = NEW zcl_hithub_quarantine( lo_store ).
     DATA(lo_event_sink) = NEW lcl_receive_event_sink( ).
     DATA(lo_clock) = NEW lcl_receive_clock( ).
-    DATA(lo_context) = NEW zcl_hithub_request_context(
-      iv_actor_label = 'actor-1' iv_correlation_id = 'correlation-1' ).
+    DATA(lo_context) = NEW lcl_receive_context( ).
     DATA(lo_receiver) = NEW zcl_hithub_pack_receiver(
       io_codec = lo_codec io_store = lo_store io_metadata = lo_metadata
       io_transaction = lo_transaction io_quarantine = lo_quarantine
