@@ -1,25 +1,28 @@
+// Races a native push against a REST merge into the same branch. Whichever
+// comes first has to win completely, and the other has to be refused.
 import {promisify} from "node:util";
-import {execFile} from "node:child_process";
-import {mkdtemp, rm, writeFile} from "node:fs/promises";
-import {spawn} from "node:child_process";
+import {execFile, spawn} from "node:child_process";
+import {mkdir, mkdtemp, rm, writeFile} from "node:fs/promises";
 
 const run = promisify(execFile);
 const port = 3702;
-const repository = "native-race-repository";
-const remote = `http://127.0.0.1:${port}/${repository}.git`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {...process.env, HITHUB_PORT: String(port)},
   stdio: "inherit",
 });
+// A merge request starts much faster than a git process, so without a delay
+// the merge always wins. The delays are fractions of a measured push.
+const delays = [0, 0.5, 0.7, 0.9, 1.1, 3];
 let workspace;
 
-async function git(args) {
+async function git(args, cwd) {
   try {
-    return await run("git", args, {
-      cwd: workspace,
+    const {stdout} = await run("git", args, {
+      cwd,
       timeout: 30000,
       maxBuffer: 1024 * 1024 * 8,
     });
+    return stdout.trim();
   } catch (error) {
     throw new Error(`${error.message}\nstdout: ${error.stdout}\nstderr: ${error.stderr}`);
   }
@@ -27,121 +30,115 @@ async function git(args) {
 
 async function request(path, options) {
   const response = await fetch(`http://127.0.0.1:${port}${path}`, options);
-  return {response, body: await response.json()};
+  return {status: response.status, body: await response.json()};
 }
 
-async function pushRef(source, target, oid) {
-  try {
-    await git(["push", "-q", "origin", `${source}:${target}`]);
-  } catch (_error) {
-    // Verify the durable ref below because the local receive-pack client can
-    // report a status framing error after the server has committed it.
+async function send(method, path, body, status, headers = {}) {
+  const result = await request(path, {
+    method,
+    headers: {"content-type": "application/json", ...headers},
+    body: JSON.stringify(body),
+  });
+  if (status && result.status !== status) {
+    throw new Error(`${method} ${path} returned ${result.status} ${JSON.stringify(result.body)}`);
   }
-  const listed = await request(`/api/repos/${repository}/branches`);
-  return listed.response.status === 200
-    && listed.body.some((item) => item.name === target && item.oid === oid);
+  return result;
+}
+
+async function commit(cwd, file, content) {
+  await writeFile(`${cwd}/${file}`, content);
+  await git(["add", file], cwd);
+  await git(["commit", "-q", "-m", content.trim()], cwd);
+  return git(["rev-parse", "HEAD"], cwd);
+}
+
+async function race(round, delay) {
+  const repository = `native-race-${round}`;
+  const remote = `http://127.0.0.1:${port}/${repository}.git`;
+  const cwd = `${workspace}/${repository}`;
+  await send("POST", "/api/repos", {name: repository, default_branch: "main"}, 201);
+
+  // A new repository starts with an initial commit, so build on top of it.
+  await mkdir(cwd);
+  await git(["clone", "-q", remote, "."], cwd);
+  await git(["config", "core.autocrlf", "false"], cwd);
+  await git(["config", "user.name", "Merge Tester"], cwd);
+  await git(["config", "user.email", "merge@example.test"], cwd);
+  const base = await commit(cwd, "README.md", "base\n");
+  await git(["push", "-q", "origin", "HEAD:refs/heads/main"], cwd);
+  await git(["checkout", "-q", "-b", "racer"], cwd);
+  const racer = await commit(cwd, "racer.txt", "racing push\n");
+  await git(["checkout", "-q", "-b", "feature", base], cwd);
+  const head = await commit(cwd, "README.md", "feature\n");
+  const started = performance.now();
+  await git(["push", "-q", "origin", "HEAD:refs/heads/feature"], cwd);
+  const wait = Math.round((performance.now() - started) * delay);
+
+  const pull = await send("POST", `/api/repos/${repository}/pulls`, {
+    source_ref: "refs/heads/feature",
+    target_ref: "refs/heads/main",
+    base_oid: base,
+    head_oid: head,
+  }, 201);
+  const pullPath = `/api/repos/${repository}/pulls/${pull.body.id}`;
+  await send("PATCH", pullPath, {state: "open"}, 200, {"if-match": '"1"'});
+
+  const [merged, pushAccepted] = await Promise.all([
+    new Promise((resolve) => setTimeout(resolve, wait)).then(() =>
+      send("PUT", `${pullPath}/merge`, {clean: true, expected_head_oid: head})),
+    // Being refused is a valid outcome for the push; the checks below decide.
+    git(["push", "-q", "origin", "refs/heads/racer:refs/heads/main"], cwd)
+      .then(() => true, () => false),
+  ]);
+  const branches = await request(`/api/repos/${repository}/branches`);
+  const target = branches.body.find((item) => item.name === "refs/heads/main");
+  if (!target) throw new Error("race target branch disappeared");
+  const outcome = `target ${target.oid}, merge ${merged.status}, push accepted ${pushAccepted}`;
+
+  const pushWon = target.oid === racer;
+  if (pushWon) {
+    if (!pushAccepted || ![409, 412].includes(merged.status)) {
+      throw new Error(`the push won but the merge was not refused: ${outcome}`);
+    }
+  } else if (pushAccepted || merged.status !== 200 || target.oid !== merged.body.commit_oid) {
+    throw new Error(`the merge won but the push was not refused: ${outcome}`);
+  }
+
+  const clone = `${cwd}/clone`;
+  await git(["clone", "-q", remote, clone], cwd);
+  await git(["fsck", "--strict"], clone);
+  const parents = await git(["show", "-s", "--format=%P", "origin/main"], clone);
+  if (parents !== (pushWon ? base : `${base} ${head}`)) {
+    throw new Error(`the target has the wrong parents: ${parents}`);
+  }
+  const winner = pushWon ? "push" : "merge";
+  console.log(`Round ${round}: merge sent after ${wait} ms, the ${winner} won`);
+  return winner;
 }
 
 try {
   let healthy = false;
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  for (let attempt = 0; attempt < 100 && !healthy; attempt += 1) {
     try {
       healthy = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
-      if (healthy) break;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
   if (!healthy) throw new Error("race server did not start");
-  const created = await request("/api/repos", {
-    method: "POST",
-    headers: {"content-type": "application/json"},
-    body: JSON.stringify({name: repository, default_branch: "main"}),
-  });
-  if (created.response.status !== 201) {
-    throw new Error(`repository create returned ${created.response.status}`);
-  }
-
   workspace = await mkdtemp("/tmp/hithub-native-race-");
-  await git(["init", "-q", "-b", "main"]);
-  await git(["config", "user.name", "Merge Tester"]);
-  await git(["config", "user.email", "merge@example.test"]);
-  await writeFile(`${workspace}/README.md`, "base\n");
-  await git(["add", "README.md"]);
-  await git(["commit", "-q", "-m", "base"]);
-  await git(["remote", "add", "origin", remote]);
-  const base = (await git(["rev-parse", "HEAD"])).stdout.trim();
-  await pushRef("HEAD", "refs/heads/main", base);
-
-  await git(["checkout", "-q", "-b", "feature"]);
-  await writeFile(`${workspace}/README.md`, "feature\n");
-  await git(["add", "README.md"]);
-  await git(["commit", "-q", "-m", "feature"]);
-  const head = (await git(["rev-parse", "HEAD"])).stdout.trim();
-  await git(["checkout", "-q", "-b", "racer", base]);
-  await writeFile(`${workspace}/racer.txt`, "racing push\n");
-  await git(["add", "racer.txt"]);
-  await git(["commit", "-q", "-m", "racing push"]);
-  const racer = (await git(["rev-parse", "HEAD"])).stdout.trim();
-  await git(["checkout", "-q", "feature"]);
-  await pushRef("HEAD", "refs/heads/feature", head);
-
-  const pull = await request(`/api/repos/${repository}/pulls`, {
-    method: "POST",
-    headers: {"content-type": "application/json"},
-    body: JSON.stringify({
-      id: "race-merge-request",
-      source_ref: "refs/heads/feature",
-      target_ref: "refs/heads/main",
-      base_oid: base,
-      head_oid: head,
-    }),
-  });
-  if (pull.response.status !== 201) throw new Error("race pull-request creation failed");
-  const ready = await request(`/api/repos/${repository}/pulls/race-merge-request`, {
-    method: "PATCH",
-    headers: {"content-type": "application/json", "if-match": '"1"'},
-    body: JSON.stringify({state: "open"}),
-  });
-  if (ready.response.status !== 200) throw new Error("race pull-request ready transition failed");
-
-  const mergePromise = request(
-    `/api/repos/${repository}/pulls/race-merge-request/merge`,
-    {
-      method: "PUT",
-      headers: {"content-type": "application/json"},
-      body: JSON.stringify({clean: true, expected_head_oid: head}),
-    },
-  );
-  const pushPromise = pushRef("refs/heads/racer", "refs/heads/main", racer);
-  const [merged, pushWon] = await Promise.all([mergePromise, pushPromise]);
-  const branches = await request(`/api/repos/${repository}/branches`);
-  const target = branches.body.find((item) => item.name === "refs/heads/main");
-  if (!target) throw new Error("race target branch disappeared");
-
-  if (target.oid === racer) {
-    if (merged.response.status === 200 || !pushWon) {
-      throw new Error("race push won without rejecting the merge");
-    }
-  } else {
-    if (merged.response.status !== 200 || target.oid !== merged.body.commit_oid) {
-      throw new Error(`race produced an unexpected target: ${merged.response.status} ${target.oid}`);
-    }
-    const clone = `${workspace}/clone`;
-    await run("git", ["clone", "-q", remote, clone], {
-      cwd: workspace,
-      timeout: 30000,
-    });
-    const parents = (await run(
-      "git", ["show", "-s", "--format=%P", target.oid], {cwd: clone},
-    )).stdout.trim().split(/\s+/);
-    if (parents.length !== 2 || !parents.includes(base) || !parents.includes(head)
-        || parents.includes(racer)) {
-      throw new Error("race merge contains the wrong parents");
-    }
+  const winners = new Set();
+  for (const [index, delay] of delays.entries()) {
+    winners.add(await race(index + 1, delay));
+  }
+  if (winners.size !== 2) {
+    throw new Error(`only the ${[...winners]} ever won, so half of the race went untested`);
   }
   console.log("Concurrent native push and REST merge produced a safe result");
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
 } finally {
   child.kill("SIGTERM");
-  if (workspace) await rm(workspace, {recursive: true, force: true});
+  if (workspace) await rm(workspace, {recursive: true, force: true, maxRetries: 10, retryDelay: 200});
 }
