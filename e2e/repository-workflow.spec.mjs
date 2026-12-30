@@ -498,6 +498,46 @@ test("creates pull requests from branch selections without technical ID fields",
   expect(idempotencyKey).toBeTruthy();
 });
 
+test("enables pull request creation once the branches are loaded", async ({page}) => {
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/repos/demo/branches", async (route) => {
+    await held;
+    await json(route, [
+      {name: "refs/heads/feature", oid: "b".repeat(40), algorithm: "sha1", version: 1},
+      {name: "refs/heads/main", oid: "a".repeat(40), algorithm: "sha1", version: 1},
+    ]);
+  });
+  await page.goto("ui/repos/demo/pulls/new");
+  const create = page.getByRole("button", {name: "Create pull request"});
+  await expect(create).toBeDisabled();
+  release();
+  await expect(page.getByLabel("Compare")).toHaveValue("refs/heads/feature");
+  await expect(create).toBeEnabled();
+});
+
+test("enables comparing once the references are loaded", async ({page}) => {
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/repos/demo/branches", async (route) => {
+    await held;
+    await json(route, [
+      {name: "refs/heads/main", oid: "a".repeat(40), algorithm: "sha1", version: 1},
+    ]);
+  });
+  await page.route("**/api/repos/demo/tags", async (route) => json(route, []));
+  await page.goto("ui/repos/demo/compare");
+  const compare = page.getByRole("button", {name: "Compare", exact: true});
+  await expect(compare).toBeDisabled();
+  release();
+  await expect(page.getByLabel("Base reference")).toHaveValue("refs/heads/main");
+  await expect(compare).toBeEnabled();
+});
+
 test("shares one number sequence between issues and pull requests", async ({page}, testInfo) => {
   const name = `shared-${Date.now()}-${testInfo.workerIndex}`;
   expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
