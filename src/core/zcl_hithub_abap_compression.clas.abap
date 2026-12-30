@@ -4,6 +4,16 @@ CLASS zcl_hithub_abap_compression DEFINITION
   PUBLIC SECTION.
     INTERFACES zif_hithub_compression.
 
+  PRIVATE SECTION.
+    "! Returns the length of the deflate data, which its checksum follows, or
+    "! zero when the checksum is not found.
+    CLASS-METHODS find_end
+      IMPORTING
+        iv_deflate       TYPE xstring
+        iv_raw           TYPE xstring
+      RETURNING
+        VALUE(rv_length) TYPE i.
+
 ENDCLASS.
 
 CLASS zcl_hithub_abap_compression IMPLEMENTATION.
@@ -47,84 +57,86 @@ CLASS zcl_hithub_abap_compression IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD zif_hithub_compression~decompress_stream.
-    DATA lv_raw_compressed TYPE xstring.
+    DATA lv_deflate TYPE xstring.
+    DATA lv_raw TYPE xstring.
     DATA lv_compressed TYPE xstring.
-    DATA lv_compressed_length TYPE i.
-    DATA lv_data_length TYPE i.
-    DATA lv_input_prefix TYPE xstring.
     DATA lv_length TYPE i.
-    DATA lv_candidate_length TYPE i.
-    DATA lv_deflate_length TYPE i.
-    DATA lv_candidate_data TYPE xstring.
-    DATA lv_checksum TYPE xstring.
-    DATA lv_checksum_offset TYPE i.
-    DATA lv_adler TYPE xstring.
 
     CLEAR rs_result.
     IF xstrlen( iv_data ) < 6.
       RETURN.
     ENDIF.
-    lv_raw_compressed = iv_data+2.
+    lv_deflate = iv_data+2.
     TRY.
         cl_abap_gzip=>decompress_binary(
           EXPORTING
-            gzip_in     = lv_raw_compressed
+            gzip_in     = lv_deflate
           IMPORTING
-            raw_out     = rs_result-raw_data
+            raw_out     = lv_raw
             raw_out_len = lv_length ).
-        cl_abap_gzip=>compress_binary(
-          EXPORTING
-            raw_in       = rs_result-raw_data
-          IMPORTING
-            gzip_out     = lv_compressed
-            gzip_out_len = lv_length ).
       CATCH cx_root.
-        CLEAR rs_result-raw_data.
-        CLEAR lv_compressed.
+        RETURN.
     ENDTRY.
-    lv_compressed_length = xstrlen( lv_compressed ).
-    lv_data_length = xstrlen( iv_data ).
-    IF lv_data_length >= lv_compressed_length + 6.
-      lv_input_prefix = iv_data+2(lv_compressed_length).
-    ENDIF.
-    IF lv_data_length >= lv_compressed_length + 6
-        AND lv_input_prefix = lv_compressed.
-      rs_result-consumed_bytes = lv_compressed_length + 6.
+
+    " The runtime does not tell where the stream ends. When the client has the
+    " same compressor, compressing the data again gives the length.
+    cl_abap_gzip=>compress_binary(
+      EXPORTING
+        raw_in       = lv_raw
+      IMPORTING
+        gzip_out     = lv_compressed
+        gzip_out_len = lv_length ).
+    lv_length = xstrlen( lv_compressed ).
+    IF xstrlen( lv_deflate ) >= lv_length + 4
+        AND lv_deflate(lv_length) = lv_compressed.
+      rs_result-raw_data = lv_raw.
+      rs_result-consumed_bytes = lv_length + 6.
       RETURN.
     ENDIF.
 
-    " Git clients may use a different valid deflate stream than the local
-    " compressor. Find the first complete zlib member by checking Adler-32.
-    CLEAR rs_result.
-    lv_candidate_length = 7.
-    WHILE lv_candidate_length <= xstrlen( iv_data ).
-      lv_deflate_length = lv_candidate_length - 6.
-      lv_candidate_data = iv_data+2(lv_deflate_length).
-      CLEAR rs_result-raw_data.
+    lv_length = find_end( iv_deflate = lv_deflate iv_raw = lv_raw ).
+    IF lv_length > 0.
+      rs_result-raw_data = lv_raw.
+      rs_result-consumed_bytes = lv_length + 6.
+    ENDIF.
+  ENDMETHOD.
+
+  METHOD find_end.
+    DATA lv_checksum TYPE xstring.
+    DATA lv_prefix TYPE xstring.
+    DATA lv_raw TYPE xstring.
+    DATA lv_offset TYPE i.
+    DATA lv_position TYPE i.
+    DATA lv_length TYPE i.
+
+    lv_checksum = zcl_hithub_adler32=>calculate( iv_raw ).
+    lv_offset = 1.
+    WHILE lv_offset < xstrlen( iv_deflate ).
+      FIND FIRST OCCURRENCE OF lv_checksum
+        IN SECTION OFFSET lv_offset OF iv_deflate IN BYTE MODE
+        MATCH OFFSET lv_position.
+      IF sy-subrc <> 0.
+        RETURN.
+      ENDIF.
+      " The same bytes can be part of the compressed data.
+      lv_prefix = iv_deflate(lv_position).
+      CLEAR lv_raw.
       TRY.
           cl_abap_gzip=>decompress_binary(
             EXPORTING
-              gzip_in     = lv_candidate_data
+              gzip_in     = lv_prefix
             IMPORTING
-              raw_out     = rs_result-raw_data
+              raw_out     = lv_raw
               raw_out_len = lv_length ).
         CATCH cx_root.
-          CLEAR rs_result-raw_data.
+          CLEAR lv_raw.
       ENDTRY.
-      IF rs_result-raw_data IS NOT INITIAL.
-        lv_adler = zcl_hithub_adler32=>calculate( rs_result-raw_data ).
-      ELSE.
-        lv_adler = zcl_hithub_adler32=>calculate( CONV xstring( '' ) ).
-      ENDIF.
-      lv_checksum_offset = lv_candidate_length - 4.
-      lv_checksum = iv_data+lv_checksum_offset(4).
-      IF lv_adler = lv_checksum.
-        rs_result-consumed_bytes = lv_candidate_length.
+      IF lv_raw = iv_raw.
+        rv_length = lv_position.
         RETURN.
       ENDIF.
-      lv_candidate_length = lv_candidate_length + 1.
+      lv_offset = lv_position + 1.
     ENDWHILE.
-    CLEAR rs_result.
   ENDMETHOD.
 
 ENDCLASS.

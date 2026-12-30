@@ -3,6 +3,17 @@ CLASS ltcl_test DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
   PRIVATE SECTION.
     METHODS round_trips_raw_deflate FOR TESTING RAISING cx_static_check.
     METHODS reads_abapgit_pack_corpus FOR TESTING RAISING cx_static_check.
+    METHODS finds_end_of_foreign_stream FOR TESTING RAISING cx_static_check.
+    METHODS skips_checksum_in_data FOR TESTING RAISING cx_static_check.
+    METHODS rejects_wrong_checksum FOR TESTING RAISING cx_static_check.
+    METHODS rejects_broken_stream FOR TESTING RAISING cx_static_check.
+    METHODS read_stream
+      IMPORTING
+        iv_data          TYPE xstring
+      RETURNING
+        VALUE(rs_result) TYPE zif_hithub_compression=>ty_stream_result
+      RAISING
+        cx_static_check.
 
 ENDCLASS.
 
@@ -32,6 +43,43 @@ CLASS ltcl_test IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
       act = ls_stream-consumed_bytes
       exp = xstrlen( lv_compressed ) ).
+  ENDMETHOD.
+
+  METHOD read_stream.
+    DATA(lo_compression) = NEW zcl_hithub_abap_compression( ).
+    rs_result = lo_compression->zif_hithub_compression~decompress_stream( iv_data ).
+  ENDMETHOD.
+
+  METHOD finds_end_of_foreign_stream.
+    " The text abc stored without compression, which the local compressor does
+    " not do, and the start of the next object after it.
+    DATA(ls_stream) = read_stream(
+      CONV xstring( '7801010300FCFF616263024D0127' && '33789C4B' ) ).
+    cl_abap_unit_assert=>assert_equals(
+      act = ls_stream-raw_data
+      exp = CONV xstring( '616263' ) ).
+    cl_abap_unit_assert=>assert_equals( act = ls_stream-consumed_bytes exp = 14 ).
+  ENDMETHOD.
+
+  METHOD skips_checksum_in_data.
+    " The stored data starts with the four bytes of its own checksum.
+    DATA(ls_stream) = read_stream(
+      CONV xstring( '7801010500FAFF04FA017B0004FA017B' ) ).
+    cl_abap_unit_assert=>assert_equals(
+      act = ls_stream-raw_data
+      exp = CONV xstring( '04FA017B00' ) ).
+    cl_abap_unit_assert=>assert_equals( act = ls_stream-consumed_bytes exp = 16 ).
+  ENDMETHOD.
+
+  METHOD rejects_wrong_checksum.
+    cl_abap_unit_assert=>assert_initial( read_stream(
+      CONV xstring( '7801010300FCFF616263024D0128' ) ) ).
+  ENDMETHOD.
+
+  METHOD rejects_broken_stream.
+    " Block type 3 does not exist.
+    cl_abap_unit_assert=>assert_initial( read_stream(
+      CONV xstring( '78010700000000000000' ) ) ).
   ENDMETHOD.
 
   METHOD reads_abapgit_pack_corpus.

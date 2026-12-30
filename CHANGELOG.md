@@ -101,6 +101,11 @@ the OpenAPI contract revision is tracked separately in
 - `git pull` over protocol v0 no longer hangs when the local branch has commits
   the server does not know: the pack is held back until the client is done
   negotiating, and `multi_ack_detailed` is implemented and advertised.
+- Pushing a file that does not compress well, such as an image, no longer hangs
+  the server. Finding where the file ended in the pack took one decompression
+  per byte whenever Git had compressed it differently than the server does.
+- Pushes of more than 1 MiB work. Git tries the connection with an empty request
+  before it sends that much, which was answered with `400`.
 - Cloning a repository with an annotated tag whose commit is on no branch no
   longer fails; the pack now includes what the tag points at.
 - Merging a pull request performs a three-way merge. It used to take the source
