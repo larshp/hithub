@@ -70,6 +70,15 @@ the OpenAPI contract revision is tracked separately in
 
 ### Fixed
 
+- A plain `git clone`, `git fetch` or `git pull` works. Git speaks protocol v2
+  by default and every v2 command was answered with `400`, so only clients
+  forced to an older protocol could read a repository. Shallow fetches are not
+  implemented and are no longer advertised.
+- `git pull` over protocol v0 no longer hangs when the local branch has commits
+  the server does not know: the pack is held back until the client is done
+  negotiating, and `multi_ack_detailed` is implemented and advertised.
+- Cloning a repository with an annotated tag whose commit is on no branch no
+  longer fails; the pack now includes what the tag points at.
 - Merging a pull request performs a three-way merge. It used to take the source
   branch's tree as the result, which silently dropped every change the target
   branch had gained since the branches diverged. A file changed on both sides

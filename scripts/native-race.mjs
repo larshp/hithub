@@ -128,7 +128,7 @@ try {
       throw new Error(`race produced an unexpected target: ${merged.response.status} ${target.oid}`);
     }
     const clone = `${workspace}/clone`;
-    await run("git", ["-c", "protocol.version=0", "clone", "-q", remote, clone], {
+    await run("git", ["clone", "-q", remote, clone], {
       cwd: workspace,
       timeout: 30000,
     });

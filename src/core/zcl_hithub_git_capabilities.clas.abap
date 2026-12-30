@@ -28,6 +28,8 @@ CLASS zcl_hithub_git_capabilities IMPLEMENTATION.
     CLEAR rt_capabilities.
     APPEND 'no-thin' TO rt_capabilities.
     APPEND 'no-progress' TO rt_capabilities.
+    " Git cannot negotiate over stateless HTTP without the detailed mode.
+    APPEND 'multi_ack_detailed' TO rt_capabilities.
     IF iv_head_ref IS NOT INITIAL.
       APPEND |symref=HEAD:{ iv_head_ref }| TO rt_capabilities.
     ENDIF.

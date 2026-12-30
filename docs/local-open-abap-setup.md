@@ -38,6 +38,7 @@ npm run timeout
 npm run backpressure
 npm run load-soak
 npm run native-fsck
+npm run native-clone
 npm run native-rest-merge
 npm run native-race
 npm run e2e:install

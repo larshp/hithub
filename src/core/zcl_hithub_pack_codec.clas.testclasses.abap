@@ -300,6 +300,8 @@ CLASS ltcl_test IMPLEMENTATION.
     DATA ls_tree TYPE zif_hithub_object_store=>ty_object.
     DATA ls_commit_object TYPE zif_hithub_object_store=>ty_object.
     DATA ls_commit TYPE zcl_hithub_commit_codec=>ty_commit.
+    DATA ls_tag_object TYPE zif_hithub_object_store=>ty_object.
+    DATA ls_tag TYPE zcl_hithub_tag_codec=>ty_tag.
     DATA ls_object TYPE zif_hithub_object_store=>ty_object.
     DATA ls_key TYPE zif_hithub_object_store=>ty_object_key.
     DATA lv_repository_id TYPE string.
@@ -374,6 +376,22 @@ CLASS ltcl_test IMPLEMENTATION.
       exp = 3
       msg = 'the second unpack lost objects' ).
 
+    ls_tag-object = ls_commit_object-key-oid.
+    ls_tag-type = 'commit'.
+    ls_tag-tag = 'v1'.
+    ls_tag-tagger = ls_commit-author.
+    ls_tag-message = 'reachable tag'.
+    ls_tag_object-key-repository_id = lv_repository_id.
+    ls_tag_object-key-algorithm = 'sha1'.
+    ls_tag_object-type = 'tag'.
+    ls_tag_object-payload = zcl_hithub_tag_codec=>encode( ls_tag ).
+    ls_tag_object-size = xstrlen( ls_tag_object-payload ).
+    ls_tag_object-key-oid = zcl_hithub_object_id=>calculate(
+      iv_algorithm = 'sha1'
+      iv_type      = ls_tag_object-type
+      iv_payload   = ls_tag_object-payload ).
+    APPEND ls_tag_object TO lt_roundtrip.
+
     lo_store = NEW lcl_pack_object_store( lt_roundtrip ).
     lo_reader = NEW zcl_hithub_object_reader( lo_store ).
     lo_reachability = NEW zcl_hithub_reachability( lo_reader ).
@@ -388,6 +406,10 @@ CLASS ltcl_test IMPLEMENTATION.
           key-algorithm = ls_key-algorithm key-oid = ls_key-oid.
       cl_abap_unit_assert=>assert_subrc( ).
     ENDLOOP.
+
+    " An annotated tag leads to its commit and everything below it.
+    lt_reachable = lo_reachability->walk( ls_tag_object-key ).
+    cl_abap_unit_assert=>assert_equals( act = lines( lt_reachable ) exp = 4 ).
   ENDMETHOD.
 
   METHOD rejects_corrupt_pack.

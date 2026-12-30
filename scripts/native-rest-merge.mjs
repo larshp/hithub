@@ -91,9 +91,8 @@ try {
   }
 
   workspace = await mkdtemp("/tmp/hithub-native-rest-merge-");
-  await git(["-c", "protocol.version=0", "clone", "-q", remote, "."], workspace);
+  await git(["clone", "-q", remote, "."], workspace);
   await git(["config", "core.autocrlf", "false"], workspace);
-  await git(["config", "protocol.version", "0"], workspace);
   await git(["config", "user.name", "Merge Tester"], workspace);
   await git(["config", "user.email", "merge@example.test"], workspace);
   await mkdir(`${workspace}/src/deep`, {recursive: true});
@@ -152,7 +151,7 @@ try {
   }
 
   const clone = `${workspace}/clone`;
-  await git(["-c", "protocol.version=0", "clone", "-q", remote, clone], workspace);
+  await git(["clone", "-q", remote, clone], workspace);
   const mergedOid = (await git(["rev-parse", "refs/remotes/origin/main"], clone)).stdout.trim();
   const parents = (await git(["show", "-s", "--format=%P", mergedOid], clone)).stdout.trim().split(/\s+/);
   if (mergedOid !== merged.body.commit_oid || parents.length !== 2

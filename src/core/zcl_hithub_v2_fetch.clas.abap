@@ -24,6 +24,8 @@ CLASS zcl_hithub_v2_fetch DEFINITION
       RETURNING
         VALUE(rv_response) TYPE xstring.
 
+    "! Without a common commit the response ends here, otherwise the packfile
+    "! section follows.
     CLASS-METHODS build_acknowledgments
       IMPORTING
         it_common_haves    TYPE ty_lines
@@ -188,6 +190,7 @@ CLASS zcl_hithub_v2_fetch IMPLEMENTATION.
       lv_text = cl_abap_codepage=>convert_to( source = lv_line ).
       lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
       CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.
+      lv_packet = zcl_hithub_pkt_line_codec=>flush( ).
     ELSE.
       LOOP AT it_common_haves INTO lv_oid.
         lv_line = |ACK { lv_oid }| && cl_abap_char_utilities=>newline.
@@ -199,8 +202,8 @@ CLASS zcl_hithub_v2_fetch IMPLEMENTATION.
       lv_text = cl_abap_codepage=>convert_to( source = lv_line ).
       lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
       CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.
+      lv_packet = cl_abap_codepage=>convert_to( source = '0001' ).
     ENDIF.
-    lv_packet = cl_abap_codepage=>convert_to( source = '0001' ).
     CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.
   ENDMETHOD.
 

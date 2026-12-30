@@ -51,7 +51,7 @@ async function cloneRound(round) {
     Array.from({length: 8}, async (_value, index) => {
       const workspace = await mkdtemp(`/tmp/hithub-load-soak-${round}-${index}-`);
       workspaces.push(workspace);
-      await run("git", ["-c", "protocol.version=0", "clone", "-q", remote, workspace], {
+      await run("git", ["clone", "-q", remote, workspace], {
         timeout: 30000,
         maxBuffer: 1024 * 1024 * 8,
       });

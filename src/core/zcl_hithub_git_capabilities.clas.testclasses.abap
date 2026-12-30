@@ -17,7 +17,10 @@ CLASS ltcl_test IMPLEMENTATION.
       'refs/heads/main' ).
     cl_abap_unit_assert=>assert_equals(
       act = lines( lt_capabilities )
-      exp = 4 ).
+      exp = 5 ).
+    READ TABLE lt_capabilities WITH KEY table_line = 'multi_ack_detailed'
+      TRANSPORTING NO FIELDS.
+    cl_abap_unit_assert=>assert_subrc( ).
     READ TABLE lt_capabilities WITH KEY table_line = 'no-thin'
       TRANSPORTING NO FIELDS.
     cl_abap_unit_assert=>assert_subrc( ).
