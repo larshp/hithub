@@ -38,6 +38,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
     DATA lv_copy_size TYPE i.
     DATA lv_insert_size TYPE i.
     DATA lv_result_length TYPE i.
+    DATA lv_header TYPE i.
 
     CLEAR rv_result.
     IF iv_delta_depth < 0 OR iv_max_delta_depth < 0
@@ -46,6 +47,8 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
     ENDIF.
     lv_offset = 0.
     DO 2 TIMES.
+      " The loop below has its own sy-index.
+      lv_header = sy-index.
       IF lv_offset >= xstrlen( iv_delta ).
         RETURN.
       ENDIF.
@@ -53,7 +56,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
       lv_byte = iv_delta+lv_offset(1).
       lv_bits = lv_byte BIT-AND CONV xstring( '7F' ).
       lv_value = lv_bits.
-      IF sy-index = 1.
+      IF lv_header = 1.
         lv_base_size = lv_value.
       ELSE.
         lv_result_size = lv_value.
@@ -68,7 +71,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
         lv_bits = lv_byte BIT-AND CONV xstring( '7F' ).
         lv_value = lv_bits.
         lv_factor = lv_factor * 128.
-        IF sy-index = 1.
+        IF lv_header = 1.
           lv_base_size = lv_base_size + lv_value * lv_factor.
         ELSE.
           lv_result_size = lv_result_size + lv_value * lv_factor.
@@ -87,8 +90,8 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
       lv_byte = iv_delta+lv_offset(1).
       lv_offset = lv_offset + 1.
       IF lv_byte BIT-AND lc_copy <> lc_zero.
+        " A byte that is left out is zero, and does not move the others.
         CLEAR: lv_copy_offset, lv_copy_size.
-        lv_factor = 1.
         IF lv_byte BIT-AND lc_offset_0 <> lc_zero.
           IF lv_offset >= xstrlen( iv_delta ).
             CLEAR rv_result.
@@ -96,7 +99,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
           ENDIF.
           lv_bits = iv_delta+lv_offset(1).
           lv_value = lv_bits.
-          lv_copy_offset = lv_copy_offset + lv_value * lv_factor.
+          lv_copy_offset = lv_value.
           lv_offset = lv_offset + 1.
         ENDIF.
         IF lv_byte BIT-AND lc_offset_1 <> lc_zero.
@@ -106,8 +109,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
           ENDIF.
           lv_bits = iv_delta+lv_offset(1).
           lv_value = lv_bits.
-          lv_factor = lv_factor * 256.
-          lv_copy_offset = lv_copy_offset + lv_value * lv_factor.
+          lv_copy_offset = lv_copy_offset + lv_value * 256.
           lv_offset = lv_offset + 1.
         ENDIF.
         IF lv_byte BIT-AND lc_offset_2 <> lc_zero.
@@ -117,8 +119,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
           ENDIF.
           lv_bits = iv_delta+lv_offset(1).
           lv_value = lv_bits.
-          lv_factor = lv_factor * 256.
-          lv_copy_offset = lv_copy_offset + lv_value * lv_factor.
+          lv_copy_offset = lv_copy_offset + lv_value * 65536.
           lv_offset = lv_offset + 1.
         ENDIF.
         IF lv_byte BIT-AND lc_offset_3 <> lc_zero.
@@ -128,11 +129,9 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
           ENDIF.
           lv_bits = iv_delta+lv_offset(1).
           lv_value = lv_bits.
-          lv_factor = lv_factor * 256.
-          lv_copy_offset = lv_copy_offset + lv_value * lv_factor.
+          lv_copy_offset = lv_copy_offset + lv_value * 16777216.
           lv_offset = lv_offset + 1.
         ENDIF.
-        lv_factor = 1.
         IF lv_byte BIT-AND lc_size_0 <> lc_zero.
           IF lv_offset >= xstrlen( iv_delta ).
             CLEAR rv_result.
@@ -140,7 +139,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
           ENDIF.
           lv_bits = iv_delta+lv_offset(1).
           lv_value = lv_bits.
-          lv_copy_size = lv_copy_size + lv_value * lv_factor.
+          lv_copy_size = lv_value.
           lv_offset = lv_offset + 1.
         ENDIF.
         IF lv_byte BIT-AND lc_size_1 <> lc_zero.
@@ -150,8 +149,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
           ENDIF.
           lv_bits = iv_delta+lv_offset(1).
           lv_value = lv_bits.
-          lv_factor = lv_factor * 256.
-          lv_copy_size = lv_copy_size + lv_value * lv_factor.
+          lv_copy_size = lv_copy_size + lv_value * 256.
           lv_offset = lv_offset + 1.
         ENDIF.
         IF lv_byte BIT-AND lc_size_2 <> lc_zero.
@@ -161,8 +159,7 @@ CLASS zcl_hithub_delta_codec IMPLEMENTATION.
           ENDIF.
           lv_bits = iv_delta+lv_offset(1).
           lv_value = lv_bits.
-          lv_factor = lv_factor * 256.
-          lv_copy_size = lv_copy_size + lv_value * lv_factor.
+          lv_copy_size = lv_copy_size + lv_value * 65536.
           lv_offset = lv_offset + 1.
         ENDIF.
         IF lv_copy_size = 0.

@@ -31,6 +31,7 @@
     "e2e:list": "playwright test --list",
     "e2e:install": "playwright install chromium firefox",
     "native-rest-merge": "npm run transpile && node scripts/native-rest-merge.mjs",
+    "abapgit-v2": "npm run transpile && node scripts/abapgit-v2.mjs",
     "native-clone": "npm run transpile && node scripts/native-clone.mjs",
     "native-fsck": "npm run transpile && node scripts/native-fsck.mjs",
     "native-race": "npm run transpile && node scripts/native-race.mjs",

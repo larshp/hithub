@@ -173,6 +173,10 @@ CLASS zcl_hithub_pack_codec IMPLEMENTATION.
           iv_delta           = ls_stream-raw_data
           iv_delta_depth     = lv_delta_depth
           iv_max_delta_depth = iv_max_delta_depth ).
+        IF ls_object-payload IS INITIAL.
+          CLEAR rt_objects.
+          RETURN.
+        ENDIF.
         ls_object-size = xstrlen( ls_object-payload ).
       ENDIF.
       lv_oid = zcl_hithub_object_id=>calculate(

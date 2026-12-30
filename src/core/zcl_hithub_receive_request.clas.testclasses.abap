@@ -22,6 +22,9 @@ CLASS ltcl_test IMPLEMENTATION.
     lv_new_oid = '1111111111111111111111111111111111111111'.
     lv_zero = CONV xstring( '00' ).
     lv_pack = CONV xstring( '5041434b' ).
+    " A shallow clone puts this in front of its commands.
+    lv_data = zcl_hithub_pkt_line_codec=>encode(
+      cl_abap_codepage=>convert_to( source = |shallow { lv_new_oid }| ) ).
     lv_payload = cl_abap_codepage=>convert_to(
       source = |{ lv_old_oid } { lv_new_oid } refs/heads/main| ).
     DATA(lv_caps) = cl_abap_codepage=>convert_to(
