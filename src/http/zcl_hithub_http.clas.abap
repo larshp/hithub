@@ -276,6 +276,14 @@ CLASS zcl_hithub_http IMPLEMENTATION.
           server->response->set_content_type(
             'application/x-git-receive-pack-result' ).
           server->response->set_data( lv_receive_response ).
+        ELSEIF ls_upload_repository-id IS NOT INITIAL
+            AND server->request->get_data( ) = zcl_hithub_pkt_line_codec=>flush( ).
+          " Git sends a lone flush packet to try the connection before a push
+          " that is too large for one buffer.
+          server->response->set_status(
+            code = 200 reason = 'OK' ).
+          server->response->set_content_type(
+            'application/x-git-receive-pack-result' ).
         ELSE.
           server->response->set_status(
             code = 400 reason = 'Bad Request' ).

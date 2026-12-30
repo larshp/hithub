@@ -2,6 +2,7 @@
 // version. Version 2 is Git's default, so it is what a plain clone uses.
 import {promisify} from "node:util";
 import {execFile, spawn} from "node:child_process";
+import {randomBytes} from "node:crypto";
 import {mkdtemp, rm, writeFile} from "node:fs/promises";
 
 const run = promisify(execFile);
@@ -124,6 +125,36 @@ async function verify(version) {
   await git(["fsck", "--strict"], stranger);
 }
 
+// The server's compressor does not produce the same streams as Git for these
+// files, so it has to find where each stream in the pack ends.
+async function verifyLargeFiles() {
+  const name = "native-large-files";
+  const remote = `${baseUrl}/${name}.git`;
+  const created = await fetch(`${baseUrl}/api/repos`, {
+    method: "POST",
+    headers: {"content-type": "application/json"},
+    body: JSON.stringify({name, default_branch: "main"}),
+  });
+  same(created.status, 201, "repository create");
+  const writer = `${workspace}/large-writer`;
+  await git(["clone", "-q", remote, writer]);
+  await identify(writer);
+  await git(["checkout", "-q", "-B", "main"], writer);
+  await writeFile(`${writer}/text.txt`,
+    Array.from({length: 2500}, (_value, line) => `line ${line} of a long and repetitive text file\n`).join(""));
+  // Git sends a push of more than 1 MiB in chunks.
+  for (const size of [20000, 200000, 1100000]) {
+    await writeFile(`${writer}/random-${size}.bin`, randomBytes(size));
+    await commit(writer, `random-${size}`);
+    await git(["push", "-q", "origin", "main"], writer);
+  }
+  const reader = `${workspace}/large-reader`;
+  await git(["clone", "-q", remote, reader]);
+  same(await git(["rev-parse", "HEAD"], reader),
+    await git(["rev-parse", "HEAD"], writer), "large files head");
+  await git(["fsck", "--strict"], reader);
+}
+
 try {
   let healthy = false;
   for (let attempt = 0; attempt < 300 && !healthy; attempt += 1) {
@@ -139,6 +170,8 @@ try {
     await verify(version);
     console.log(`Native Git cloned, fetched and pulled over protocol v${version}`);
   }
+  await verifyLargeFiles();
+  console.log("Native Git pushed and cloned large files");
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
