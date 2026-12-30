@@ -198,6 +198,7 @@ CLASS ltcl_test DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
     METHODS rejects_pack_over_limit FOR TESTING RAISING cx_static_check.
     METHODS promotes_before_ref_save FOR TESTING RAISING cx_static_check.
     METHODS unpacks_delta_objects FOR TESTING RAISING cx_static_check.
+    METHODS unpacks_oversized_stream FOR TESTING RAISING cx_static_check.
     METHODS rejects_unusable_delta FOR TESTING RAISING cx_static_check.
     "! A pack with the blob abcdef and a delta of 11 bytes against it.
     METHODS delta_pack
@@ -650,6 +651,34 @@ CLASS ltcl_test IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
       act = ls_object-payload
       exp = cl_abap_codepage=>convert_to( source = 'abcXYZdef' ) ).
+  ENDMETHOD.
+
+  METHOD unpacks_oversized_stream.
+    DATA(lo_compression) = NEW zcl_hithub_abap_compression( ).
+    DATA(lo_codec) = NEW zcl_hithub_pack_codec( lo_compression ).
+    DATA lt_unpacked TYPE zcl_hithub_pack_codec=>ty_objects.
+    DATA lv_entry TYPE xstring.
+    DATA lv_pack TYPE xstring.
+    DATA lv_digest TYPE xstring.
+
+    " Two blobs of the text abc, each after 250 empty blocks, so that three
+    " bytes take more than a kilobyte. That is unusual, but valid.
+    lv_entry = '33' && '7801' && repeat( val = '000000FFFF' occ = 250 )
+      && '010300FCFF616263' && '024D0127'.
+    lv_pack = zcl_hithub_pack_header=>build( 2 ).
+    CONCATENATE lv_pack lv_entry lv_entry INTO lv_pack IN BYTE MODE.
+    cl_abap_message_digest=>calculate_hash_for_raw(
+      EXPORTING if_algorithm = 'sha1' if_data = lv_pack
+      IMPORTING ef_hashxstring = lv_digest ).
+    CONCATENATE lv_pack lv_digest INTO lv_pack IN BYTE MODE.
+
+    lt_unpacked = lo_codec->unpack(
+      iv_pack = lv_pack iv_repository_id = 'pack-oversized-repository' ).
+
+    cl_abap_unit_assert=>assert_equals( act = lines( lt_unpacked ) exp = 2 ).
+    cl_abap_unit_assert=>assert_equals(
+      act = lt_unpacked[ 2 ]-payload
+      exp = CONV xstring( '616263' ) ).
   ENDMETHOD.
 
   METHOD rejects_unusable_delta.
