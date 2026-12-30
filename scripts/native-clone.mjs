@@ -7,6 +7,7 @@ import {mkdtemp, rm, writeFile} from "node:fs/promises";
 const run = promisify(execFile);
 const versions = process.argv[2] ? [process.argv[2]] : ["2", "0"];
 const port = Number(process.env.HITHUB_PORT || 3704);
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {...process.env, HITHUB_PORT: String(port)},
   stdio: "inherit",
@@ -59,9 +60,9 @@ async function emptyCommits(cwd, count, onto) {
 
 async function verify(version) {
   const name = `native-clone-v${version}`;
-  const remote = `http://127.0.0.1:${port}/${name}.git`;
+  const remote = `${baseUrl}/${name}.git`;
   const protocol = ["-c", `protocol.version=${version}`];
-  const created = await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  const created = await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {"content-type": "application/json"},
     body: JSON.stringify({name, default_branch: "main"}),
@@ -116,7 +117,7 @@ try {
   let healthy = false;
   for (let attempt = 0; attempt < 100 && !healthy; attempt += 1) {
     try {
-      healthy = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+      healthy = (await fetch(`${baseUrl}/health`)).ok;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }

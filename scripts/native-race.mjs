@@ -6,6 +6,7 @@ import {mkdir, mkdtemp, rm, writeFile} from "node:fs/promises";
 
 const run = promisify(execFile);
 const port = 3702;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {...process.env, HITHUB_PORT: String(port)},
   stdio: "inherit",
@@ -29,7 +30,7 @@ async function git(args, cwd) {
 }
 
 async function request(path, options) {
-  const response = await fetch(`http://127.0.0.1:${port}${path}`, options);
+  const response = await fetch(`${baseUrl}${path}`, options);
   return {status: response.status, body: await response.json()};
 }
 
@@ -54,7 +55,7 @@ async function commit(cwd, file, content) {
 
 async function race(round, delay) {
   const repository = `native-race-${round}`;
-  const remote = `http://127.0.0.1:${port}/${repository}.git`;
+  const remote = `${baseUrl}/${repository}.git`;
   const cwd = `${workspace}/${repository}`;
   await send("POST", "/api/repos", {name: repository, default_branch: "main"}, 201);
 
@@ -120,7 +121,7 @@ try {
   let healthy = false;
   for (let attempt = 0; attempt < 100 && !healthy; attempt += 1) {
     try {
-      healthy = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+      healthy = (await fetch(`${baseUrl}/health`)).ok;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }

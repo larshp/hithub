@@ -58,9 +58,10 @@ npm run transpile
 HITHUB_PORT=3000 npm start
 ```
 
-The service listens on `127.0.0.1` and exposes `/live`, `/ready`, `/health`,
-`/metrics`, the REST API under `/api`, and Git Smart HTTP routes under
-`/{repository}.git`. Local development has no built-in user directory and
+Open <http://127.0.0.1:3000/sap/zhithub/>, the same path as the SICF node on an
+SAP system. The browser UI, `/health`, the REST API (`/api`) and the Git Smart
+HTTP routes (`/{repository}.git`) are below that path. The probes `/live`,
+`/ready` and `/metrics` belong to the local server and are at the root. Local development has no built-in user directory and
 uses the fixed local actor unless an approved test adapter supplies another
 context.
 

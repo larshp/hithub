@@ -15,6 +15,12 @@ CLASS zcl_hithub_http DEFINITION
         server TYPE REF TO if_http_server
       RAISING
         cx_static_check.
+
+    "! The routes only know the path below the service node, a client needs the
+    "! node in front of it to follow a Location header.
+    METHODS complete_location
+      IMPORTING
+        server TYPE REF TO if_http_server.
 ENDCLASS.
 
 CLASS zcl_hithub_http IMPLEMENTATION.
@@ -22,6 +28,7 @@ CLASS zcl_hithub_http IMPLEMENTATION.
   METHOD if_http_extension~handle_request.
     TRY.
         dispatch( server ).
+        complete_location( server ).
       CATCH cx_static_check.
         " The exception text can carry technical detail, so the response says
         " no more than the local error middleware does about a failed request.
@@ -37,6 +44,17 @@ CLASS zcl_hithub_http IMPLEMENTATION.
           ls_error_problem-content_type ).
         server->response->set_data( ls_error_problem-body ).
     ENDTRY.
+  ENDMETHOD.
+
+  METHOD complete_location.
+    DATA(lv_location) = server->response->get_header_field( 'Location' ).
+    DATA(lv_service_path) = server->request->get_header_field( '~script_name' ).
+    IF lv_location IS INITIAL OR lv_service_path IS INITIAL.
+      RETURN.
+    ENDIF.
+    server->response->set_header_field(
+      name  = 'Location'
+      value = lv_service_path && lv_location ).
   ENDMETHOD.
 
   METHOD dispatch.

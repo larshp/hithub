@@ -5,8 +5,9 @@ import {spawn} from "node:child_process";
 
 const run = promisify(execFile);
 const port = 3701;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const repository = "native-rest-merge-repository";
-const remote = `http://127.0.0.1:${port}/${repository}.git`;
+const remote = `${baseUrl}/${repository}.git`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {...process.env, HITHUB_PORT: String(port)},
   stdio: "inherit",
@@ -26,7 +27,7 @@ async function git(args, cwd) {
 }
 
 async function request(path, options) {
-  const response = await fetch(`http://127.0.0.1:${port}${path}`, options);
+  const response = await fetch(`${baseUrl}${path}`, options);
   const body = await response.json();
   return {response, body};
 }
@@ -74,7 +75,7 @@ try {
   let healthy = false;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
-      healthy = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+      healthy = (await fetch(`${baseUrl}/health`)).ok;
       if (healthy) break;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));

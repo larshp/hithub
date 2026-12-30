@@ -4,8 +4,9 @@ import {mkdtemp, rm} from "node:fs/promises";
 
 const run = promisify(execFile);
 const port = 3705;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const repository = "load-soak-repository";
-const remote = `http://127.0.0.1:${port}/${repository}.git`;
+const remote = `${baseUrl}/${repository}.git`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {
     ...process.env,
@@ -22,7 +23,7 @@ const workspaces = [];
 async function waitForHealth() {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/health`);
+      const response = await fetch(`${baseUrl}/health`);
       if (response.ok) return;
     } catch (_error) {
       // The server may still be transpiling and initializing its database.
@@ -35,7 +36,7 @@ async function waitForHealth() {
 async function healthRound() {
   const startedAt = Date.now();
   const responses = await Promise.all(
-    Array.from({length: 64}, () => fetch(`http://127.0.0.1:${port}/health`)),
+    Array.from({length: 64}, () => fetch(`${baseUrl}/health`)),
   );
   if (responses.some((response) => !response.ok)) {
     throw new Error("HTTP capacity round returned a non-success response");

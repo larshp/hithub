@@ -70,6 +70,8 @@ the OpenAPI contract revision is tracked separately in
 
 ### Fixed
 
+- `Location` headers include the ICF service path, so following one works when
+  the service is not installed at the host root.
 - A plain `git clone`, `git fetch` or `git pull` works. Git speaks protocol v2
   by default and every v2 command was answered with `400`, so only clients
   forced to an older protocol could read a repository. Shallow fetches are not

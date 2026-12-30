@@ -856,6 +856,7 @@ components:
       schema: {type: string, minLength: 1}
   headers:
     Location:
+      description: Absolute path of the created resource, including the ICF service path.
       schema: {type: string}
     Link:
       description: RFC 8288 pagination links for first, previous, next, and last pages.
