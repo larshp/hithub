@@ -2220,6 +2220,8 @@ async function showCompareView(repository) {
   submit.className = "button";
   submit.type = "submit";
   submit.textContent = "Compare";
+  // Nothing handles a submit until the references are loaded.
+  submit.disabled = true;
   const status = document.createElement("p");
   status.className = "form-status";
   status.setAttribute("role", "status");
@@ -2276,6 +2278,7 @@ async function showCompareView(repository) {
         status.textContent = "This comparison could not be loaded.";
       }
     });
+    submit.disabled = false;
   } catch (_error) {
     status.className = "form-status is-error";
     status.textContent = "References could not be loaded.";

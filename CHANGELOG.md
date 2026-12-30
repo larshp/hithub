@@ -150,8 +150,8 @@ the OpenAPI contract revision is tracked separately in
   `ZCL_HITHUB_REF_UPDATE_POLICY=>OLD_OID_MATCHES` and
   `ZCL_HITHUB_FAST_FORWARD=>ALLOWS_UPDATE`. abaplint's `uncaught_exception`
   rule is enabled, so the 99 findings this uncovered cannot come back.
-- The "Create pull request" button stays disabled until the branches are
-  loaded. Clicking it earlier did nothing.
+- The "Create pull request" and "Compare" buttons stay disabled until the
+  branches and tags they need are loaded. Clicking them earlier did nothing.
 
 ### Documentation
 
