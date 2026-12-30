@@ -3,6 +3,7 @@ CLASS ltcl_test DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
   PRIVATE SECTION.
     METHODS lists_prefixed_refs FOR TESTING RAISING cx_static_check.
     METHODS includes_symref_target FOR TESTING RAISING cx_static_check.
+    METHODS parses_arguments FOR TESTING RAISING cx_static_check.
 
 ENDCLASS.
 
@@ -38,6 +39,26 @@ CLASS ltcl_test IMPLEMENTATION.
     lv_rest = lv_response+ls_packet-consumed_bytes.
     ls_packet = zcl_hithub_pkt_line_codec=>decode( lv_rest ).
     cl_abap_unit_assert=>assert_equals( act = ls_packet-kind exp = 'flush' ).
+  ENDMETHOD.
+
+  METHOD parses_arguments.
+    DATA(lv_newline) = cl_abap_char_utilities=>newline.
+    DATA(ls_request) = zcl_hithub_v2_ls_refs=>parse(
+      cl_abap_codepage=>convert_to(
+        source = |0014command=ls-refs| && lv_newline && |0001| &&
+          |0009peel| && lv_newline && |000csymrefs| && lv_newline &&
+          |0019ref-prefix refs/tags/| && |0000| ) ).
+    cl_abap_unit_assert=>assert_true( ls_request-peel ).
+    cl_abap_unit_assert=>assert_true( ls_request-symrefs ).
+    cl_abap_unit_assert=>assert_equals(
+      act = ls_request-ref_prefixes
+      exp = VALUE zcl_hithub_upload_request=>ty_lines( ( |refs/tags/| ) ) ).
+
+    " abapGit sends no arguments at all to list every reference.
+    ls_request = zcl_hithub_v2_ls_refs=>parse(
+      cl_abap_codepage=>convert_to(
+        source = |0014command=ls-refs| && lv_newline && |0000| ) ).
+    cl_abap_unit_assert=>assert_initial( ls_request ).
   ENDMETHOD.
 
   METHOD includes_symref_target.

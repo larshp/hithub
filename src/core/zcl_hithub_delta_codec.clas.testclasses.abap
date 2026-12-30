@@ -2,6 +2,8 @@ CLASS ltcl_test DEFINITION FOR TESTING DURATION SHORT RISK LEVEL HARMLESS FINAL.
 
   PRIVATE SECTION.
     METHODS preserves_copy_invariants FOR TESTING RAISING cx_static_check.
+    METHODS applies_long_result FOR TESTING RAISING cx_static_check.
+    METHODS skips_zero_offset_bytes FOR TESTING RAISING cx_static_check.
     METHODS rejects_bad_delta FOR TESTING RAISING cx_static_check.
 
 ENDCLASS.
@@ -29,6 +31,32 @@ CLASS ltcl_test IMPLEMENTATION.
         iv_base = lv_base iv_delta = lv_delta ).
       cl_abap_unit_assert=>assert_equals( act = lv_result exp = lv_base ).
     ENDDO.
+  ENDMETHOD.
+
+  METHOD applies_long_result.
+    DATA lv_base TYPE xstring.
+    DATA lv_exp TYPE xstring.
+
+    " Both sizes, 200 and 201, take two bytes in the header.
+    lv_base = cl_abap_codepage=>convert_to( source = repeat( val = 'ab' occ = 100 ) ).
+    lv_exp = cl_abap_codepage=>convert_to(
+      source = repeat( val = 'ab' occ = 100 ) && 'Z' ).
+    cl_abap_unit_assert=>assert_equals(
+      act = zcl_hithub_delta_codec=>apply(
+        iv_base = lv_base iv_delta = CONV xstring( 'C801C90190C8015A' ) )
+      exp = lv_exp ).
+  ENDMETHOD.
+
+  METHOD skips_zero_offset_bytes.
+    DATA lv_base TYPE xstring.
+
+    " Offset 65536 is sent as its third byte only.
+    lv_base = cl_abap_codepage=>convert_to(
+      source = repeat( val = 'a' occ = 65536 ) && 'xyz' ).
+    cl_abap_unit_assert=>assert_equals(
+      act = zcl_hithub_delta_codec=>apply(
+        iv_base = lv_base iv_delta = CONV xstring( '83800403940103' ) )
+      exp = CONV xstring( '78797A' ) ).
   ENDMETHOD.
 
   METHOD rejects_bad_delta.

@@ -12,13 +12,17 @@ server behavior is already available:
 | `multi_ack_detailed` | advertised | Git needs it to negotiate a fetch over stateless HTTP |
 | `multi_ack` | not advertised | Git refuses it over stateless HTTP |
 | `side-band`, `side-band-64k` | not advertised yet | Side-band response streaming is a later checkbox |
-| `shallow` | not advertised yet | Shallow negotiation is a later checkbox |
+| `shallow`, `filter` | advertised over protocol v2 only | Shallow and filtered fetches are implemented for the v2 `fetch` command, see [`git-protocol-v2.md`](git-protocol-v2.md) |
 | `include-tag`, `no-done` | not advertised yet | Their upload-pack semantics are not implemented yet |
 
 Receive-pack discovery advertises `report-status`, `side-band-64k`, `no-thin`,
 `delete-refs`, `ofs-delta`, `object-format=sha1`, and `agent=hithub`. These
 tokens are maintained separately from upload-pack capabilities because the
 client request and response contracts differ.
+
+Upload-pack discovery lists `<oid> refs/tags/<name>^{}` directly after each
+annotated tag, with the object the tag finally points at. Lightweight tags have
+no such line, and neither has receive-pack discovery.
 
 The allow-list is implemented by
 [`ZCL_HITHUB_GIT_CAPABILITIES`](../src/core/zcl_hithub_git_capabilities.clas.abap)

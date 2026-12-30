@@ -39,6 +39,7 @@ npm run backpressure
 npm run load-soak
 npm run native-fsck
 npm run native-clone
+npm run abapgit-v2
 npm run native-rest-merge
 npm run native-race
 npm run e2e:install

@@ -82,7 +82,13 @@ async function verify(version) {
   await git(["tag", "-a", "v1", "-m", "v1"], writer);
   await git(["checkout", "-q", "main"], writer);
   await git([...protocol, "push", "-q", "origin", "main"], writer);
-  await git([...protocol, "push", "-q", "origin", "v1"], writer);
+  await git(["tag", "light", "main"], writer);
+  await git([...protocol, "push", "-q", "origin", "v1", "light"], writer);
+  const annotated = await git(["rev-parse", "v1"], writer);
+  const light = await git(["rev-parse", "light"], writer);
+  same((await git([...protocol, "ls-remote", "--tags", "origin"], writer)).split("\n").sort().join(),
+    [`${light}\trefs/tags/light`, `${annotated}\trefs/tags/v1`,
+      `${tagged}\trefs/tags/v1^{}`].sort().join(), "listed tags");
 
   const reader = `${workspace}/reader-v${version}`;
   await git([...protocol, "clone", "-q", remote, reader]);
@@ -122,6 +128,63 @@ async function verify(version) {
   await git([...protocol, "fetch", "-q", remote, "main"], stranger);
   same(await git(["rev-parse", "FETCH_HEAD"], stranger), third, "unrelated fetch");
   await git(["fsck", "--strict"], stranger);
+
+  if (version === "2") await verifyPartial(name, remote, protocol, writer);
+}
+
+// Shallow and filtered clones, which only protocol v2 offers.
+async function verifyPartial(name, remote, protocol, writer) {
+  const count = async (cwd, ref = "HEAD") => git(["rev-list", "--count", ref], cwd);
+  await git([...protocol, "pull", "-q", "--ff-only", "origin", "main"], writer);
+  const total = await count(writer);
+  const shallow = `${workspace}/shallow`;
+  await git([...protocol, "clone", "-q", "--depth", "1", remote, shallow]);
+  await identify(shallow);
+  same(await count(shallow), "1", "commits in a shallow clone");
+  same(await git(["show", "HEAD:first.txt"], shallow), "first", "file in a shallow clone");
+  await git(["fsck", "--strict"], shallow);
+
+  // Later fetches and pushes keep the clone shallow.
+  await commit(writer, "fourth");
+  await git([...protocol, "push", "-q", "origin", "main"], writer);
+  await git([...protocol, "pull", "-q", "--ff-only"], shallow);
+  same(await count(shallow), "2", "commits after a pull into a shallow clone");
+  const fifth = await commit(shallow, "fifth");
+  await git([...protocol, "push", "-q", "origin", "HEAD:main"], shallow);
+  await git([...protocol, "pull", "-q", "--ff-only", "origin", "main"], writer);
+  same(await git(["rev-parse", "HEAD"], writer), fifth, "push from a shallow clone");
+  await git([...protocol, "fetch", "-q", "--deepen", "1"], shallow);
+  same(await count(shallow), "4", "commits after deepening by one");
+  await git(["fsck", "--strict"], shallow);
+  await git([...protocol, "fetch", "-q", "--unshallow"], shallow);
+  same(await git(["rev-parse", "--is-shallow-repository"], shallow), "false", "unshallowed");
+  same(await count(shallow), String(Number(total) + 2), "commits after unshallow");
+  await git(["fsck", "--strict"], shallow);
+
+  const since = `${workspace}/since`;
+  await git([...protocol, "clone", "-q", "--shallow-since", "2000-01-01", remote, since]);
+  same(await count(since), String(Number(total) + 2), "commits since 2000");
+  const exclude = `${workspace}/exclude`;
+  await git([...protocol, "clone", "-q", "--shallow-exclude", "light", remote, exclude]);
+  same(await count(exclude), await count(writer, "light..HEAD"), "commits not in the tag");
+  await git(["fsck", "--strict"], exclude);
+
+  // Nothing is checked out at first, so every blob is still missing.
+  const filtered = `${workspace}/filtered`;
+  await git([...protocol, "clone", "-q", "--no-checkout", "--filter=blob:none", remote, filtered]);
+  await identify(filtered);
+  const missing = (await git(["rev-list", "--objects", "--all", "--missing=print"], filtered))
+    .split("\n").filter((line) => line.startsWith("?"));
+  const blobs = (await git(["ls-tree", "-r", "HEAD"], filtered))
+    .split("\n").map((line) => line.split(/\s+/)[2]);
+  if (!blobs.every((oid) => missing.includes(`?${oid}`))) {
+    throw new Error("a filtered clone received blobs");
+  }
+  await git(["fsck"], filtered);
+  await git([...protocol, "checkout", "-q", "main"], filtered);
+  same(await git(["status", "--porcelain"], filtered), "", "checkout fetched the blobs");
+  await git(["fsck"], filtered);
+  console.log(`Native Git made shallow and filtered clones of ${name}`);
 }
 
 try {

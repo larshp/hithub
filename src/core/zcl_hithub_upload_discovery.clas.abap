@@ -2,6 +2,8 @@ CLASS zcl_hithub_upload_discovery DEFINITION
   PUBLIC FINAL CREATE PUBLIC.
 
   PUBLIC SECTION.
+    "! Annotated tags are followed by the object they point to when io_peeler
+    "! is supplied, which is for upload-pack only.
     CLASS-METHODS build
       IMPORTING
         iv_service       TYPE string
@@ -10,8 +12,11 @@ CLASS zcl_hithub_upload_discovery DEFINITION
         iv_repository_id TYPE string OPTIONAL
         it_references    TYPE zif_hithub_metadata_store=>ty_references
         it_capabilities  TYPE zcl_hithub_git_capabilities=>ty_capabilities OPTIONAL
+        io_peeler        TYPE REF TO zcl_hithub_tag_peeler OPTIONAL
       RETURNING
-        VALUE(rv_body)   TYPE xstring.
+        VALUE(rv_body)   TYPE xstring
+      RAISING
+        cx_static_check.
 
 ENDCLASS.
 
@@ -19,6 +24,7 @@ CLASS zcl_hithub_upload_discovery IMPLEMENTATION.
 
   METHOD build.
     DATA lv_line TYPE string.
+    DATA lv_peeled TYPE string.
     DATA lv_packet TYPE xstring.
     DATA lv_text TYPE xstring.
     DATA lv_nul TYPE xstring.
@@ -90,6 +96,17 @@ CLASS zcl_hithub_upload_discovery IMPLEMENTATION.
       lv_text = cl_abap_codepage=>convert_to( source = lv_line ).
       lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
       CONCATENATE rv_body lv_packet INTO rv_body IN BYTE MODE.
+      IF io_peeler IS NOT BOUND OR iv_service <> 'git-upload-pack'.
+        CONTINUE.
+      ENDIF.
+      lv_peeled = io_peeler->peel( ls_reference ).
+      IF lv_peeled IS NOT INITIAL.
+        lv_line = lv_peeled && ` ` && ls_reference-name && '^{}' &&
+          cl_abap_char_utilities=>newline.
+        lv_text = cl_abap_codepage=>convert_to( source = lv_line ).
+        lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
+        CONCATENATE rv_body lv_packet INTO rv_body IN BYTE MODE.
+      ENDIF.
     ENDLOOP.
 
     lv_packet = zcl_hithub_pkt_line_codec=>flush( ).
