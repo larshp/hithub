@@ -1,4 +1,5 @@
 import {spawn} from "node:child_process";
+import {createHash} from "node:crypto";
 
 const port = 3300;
 const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
@@ -25,6 +26,14 @@ try {
       || !policy.includes("object-src 'none'")
       || !policy.includes("frame-ancestors 'none'")) {
     throw new Error("CSP smoke did not receive a strict content security policy");
+  }
+  // ZCL_HITHUB_HTTP_GUARD names the inline script by its hash. Browsers hash it
+  // after normalizing the line endings.
+  const inlineScript = (await shell.text()).replaceAll("\r\n", "\n")
+    .match(/<script>([\s\S]*?)<\/script>/)?.[1] ?? "";
+  const scriptHash = createHash("sha256").update(inlineScript).digest("base64");
+  if (!policy.includes(`'sha256-${scriptHash}'`)) {
+    throw new Error(`CSP does not allow the inline script: sha256-${scriptHash}`);
   }
   const app = await fetch(`${baseUrl}/app.js`);
   const appSource = await app.text();

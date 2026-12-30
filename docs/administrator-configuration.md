@@ -17,7 +17,10 @@ cluster limiter.
 
 ## Local runtime settings
 
-The Node/open-abap adapter reads these environment variables at process start:
+The Node/open-abap adapter reads these environment variables at process start.
+It passes the CORS, CSRF, body and rate settings to `ZCL_HITHUB_HTTP_SETTINGS`,
+which parses them and holds their defaults. A malformed body or rate setting
+falls back to its default:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -35,7 +38,10 @@ The Node/open-abap adapter reads these environment variables at process start:
 `HITHUB_EMPTY_REPOSITORY` and `HITHUB_FIXTURE_REPOSITORY` are test-only seed
 switches. Never set them in a production process. SAP deployments configure
 the equivalent values in ICF, Web Dispatcher, and the SAP application
-runtime; they do not use the Node environment variables.
+runtime; they do not use the Node environment variables. Nothing calls
+`ZCL_HITHUB_HTTP_SETTINGS=>CONFIGURE` there, so those policies stay off in ABAP.
+The `Content-Security-Policy` and `X-Request-ID` headers need no configuration
+and are sent by both runtimes.
 
 The initial object, pack, repository, delta-depth, concurrency and timeout
 targets are listed in the [resource limits](resource-limits.md) and

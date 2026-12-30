@@ -27,8 +27,10 @@ CLASS zcl_hithub_http IMPLEMENTATION.
 
   METHOD if_http_extension~handle_request.
     TRY.
-        dispatch( server ).
-        complete_location( server ).
+        IF zcl_hithub_http_guard=>admit( server ) = abap_true.
+          dispatch( server ).
+          complete_location( server ).
+        ENDIF.
       CATCH cx_static_check.
         " The exception text can carry technical detail, so the response says
         " no more than the local error middleware does about a failed request.
@@ -78,6 +80,25 @@ CLASS zcl_hithub_http IMPLEMENTATION.
       server->response->set_cdata(
         '{"status":"ok","build":"dev","runtime":"abap",' &&
         '"database":"not-configured"}' ).
+    ELSEIF ls_route-kind = 'live'.
+      server->response->set_status(
+        code   = 200
+        reason = 'OK' ).
+      server->response->set_content_type( 'application/json' ).
+      server->response->set_cdata( '{"status":"alive"}' ).
+    ELSEIF ls_route-kind = 'ready'.
+      server->response->set_content_type( 'application/json' ).
+      IF zcl_hithub_database_probe=>is_ready( ) = abap_true.
+        server->response->set_status(
+          code   = 200
+          reason = 'OK' ).
+        server->response->set_cdata( '{"status":"ready"}' ).
+      ELSE.
+        server->response->set_status(
+          code   = 503
+          reason = 'Service Unavailable' ).
+        server->response->set_cdata( '{"status":"not-ready"}' ).
+      ENDIF.
     ELSEIF ls_route-kind = 'git-upload-pack'
         OR ls_route-kind = 'git-receive-pack'.
       DATA lv_upload_body TYPE xstring.

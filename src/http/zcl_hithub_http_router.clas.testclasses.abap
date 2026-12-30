@@ -44,6 +44,14 @@ CLASS ltcl_http_router IMPLEMENTATION.
       exp = 'demo' ).
 
     ls_route = zcl_hithub_http_router=>resolve(
+      iv_path = '/live' iv_service = '' ).
+    cl_abap_unit_assert=>assert_equals( act = ls_route-kind exp = 'live' ).
+
+    ls_route = zcl_hithub_http_router=>resolve(
+      iv_path = '/ready' iv_service = '' ).
+    cl_abap_unit_assert=>assert_equals( act = ls_route-kind exp = 'ready' ).
+
+    ls_route = zcl_hithub_http_router=>resolve(
       iv_path = '/api/repos' iv_service = '' ).
     cl_abap_unit_assert=>assert_equals( act = ls_route-kind exp = 'rest' ).
 
