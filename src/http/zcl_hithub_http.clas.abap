@@ -80,11 +80,9 @@ CLASS zcl_hithub_http IMPLEMENTATION.
         '"database":"not-configured"}' ).
     ELSEIF ls_route-kind = 'git-upload-pack'
         OR ls_route-kind = 'git-receive-pack'.
-      DATA lv_upload_repository_name TYPE string.
       DATA lv_upload_body TYPE xstring.
       DATA lv_receive_request TYPE abap_bool.
       DATA ls_upload_repository TYPE zif_hithub_metadata_store=>ty_repository.
-      DATA lt_upload_repositories TYPE zif_hithub_metadata_store=>ty_repositories.
       DATA lt_upload_references TYPE zif_hithub_metadata_store=>ty_references.
       DATA ls_upload_head TYPE zif_hithub_metadata_store=>ty_reference.
       DATA lv_upload_head_ref TYPE string.
@@ -117,15 +115,9 @@ CLASS zcl_hithub_http IMPLEMENTATION.
         lv_service = 'git-receive-pack'.
       ENDIF.
 
-      lv_upload_repository_name = ls_route-repository_name.
-      lt_upload_repositories =
-        lo_upload_metadata->list_repositories( ).
-      LOOP AT lt_upload_repositories INTO ls_upload_repository.
-        IF ls_upload_repository-name = lv_upload_repository_name.
-          EXIT.
-        ENDIF.
-        CLEAR ls_upload_repository.
-      ENDLOOP.
+      DATA(lo_upload_query) = NEW zcl_hithub_repository_query(
+        lo_upload_metadata ).
+      ls_upload_repository = lo_upload_query->find( ls_route-repository_name ).
       IF ls_upload_repository-id IS NOT INITIAL.
         lt_upload_references =
           lo_upload_metadata->list_references(
@@ -512,25 +504,15 @@ CLASS zcl_hithub_http IMPLEMENTATION.
         server->response->set_cdata( '{"status":"upload-pack-not-implemented"}' ).
       ENDIF.
     ELSEIF ls_route-kind = 'git-discovery'.
-      DATA lv_repository_name TYPE string.
       DATA lv_head_ref TYPE string.
       DATA lv_body TYPE xstring.
       DATA ls_repository TYPE zif_hithub_metadata_store=>ty_repository.
       DATA ls_head TYPE zif_hithub_metadata_store=>ty_reference.
-      DATA lt_repositories TYPE zif_hithub_metadata_store=>ty_repositories.
       DATA lt_references TYPE zif_hithub_metadata_store=>ty_references.
       DATA(lo_metadata) = zcl_hithub_persistence=>metadata_store( ).
 
-      lv_repository_name = ls_route-repository_name.
-      IF lv_repository_name IS NOT INITIAL.
-        lt_repositories = lo_metadata->list_repositories( ).
-        LOOP AT lt_repositories INTO ls_repository.
-          IF ls_repository-name = lv_repository_name.
-            EXIT.
-          ENDIF.
-          CLEAR ls_repository.
-        ENDLOOP.
-      ENDIF.
+      DATA(lo_query) = NEW zcl_hithub_repository_query( lo_metadata ).
+      ls_repository = lo_query->find( ls_route-repository_name ).
       " Protocol v2 has no push, so receive-pack always gets the v0 answer.
       IF ls_repository-id IS NOT INITIAL
           AND lv_git_protocol CS 'version=2'

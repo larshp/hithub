@@ -70,6 +70,9 @@ the OpenAPI contract revision is tracked separately in
 
 ### Fixed
 
+- Git clone, fetch and push find a repository whatever the case of its name in
+  the URL, as the REST API already did. A repository created as `Repo-ABC` is
+  stored as `repo-abc`, and `Repo-ABC.git` was answered with `404`.
 - `Location` headers include the ICF service path, so following one works when
   the service is not installed at the host root.
 - A plain `git clone`, `git fetch` or `git pull` works. Git speaks protocol v2

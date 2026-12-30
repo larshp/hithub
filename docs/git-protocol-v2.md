@@ -22,5 +22,5 @@ have no v2 form; receive-pack discovery always answers in v0.
 - Shallow fetches are not implemented, so `shallow` is not advertised and
   `git clone --depth` is refused by the client.
 
-`npm run native-clone` checks clone, fetch and pull with native Git over v2 and
+`npm run native-clone` checks clone, fetch, pull and push with native Git over v2 and
 v0.

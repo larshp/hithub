@@ -59,7 +59,8 @@ async function emptyCommits(cwd, count, onto) {
 }
 
 async function verify(version) {
-  const name = `native-clone-v${version}`;
+  // Names are stored in lower case; Git has to find them in any case.
+  const name = `Native-Clone-V${version}`;
   const remote = `${baseUrl}/${name}.git`;
   const protocol = ["-c", `protocol.version=${version}`];
   const created = await fetch(`${baseUrl}/api/repos`, {
@@ -103,19 +104,29 @@ async function verify(version) {
   same(await git(["show", "HEAD:second.txt"], reader), "second", "pulled file");
   await git(["fsck", "--strict"], reader);
 
+  const lowerCase = `${workspace}/lower-case-v${version}`;
+  await git([...protocol, "clone", "-q", `${baseUrl}/${name.toLowerCase()}.git`, lowerCase]);
+  await identify(lowerCase);
+  same(await git(["rev-parse", "HEAD"], lowerCase), second, "lower-case clone");
+  const third = await commit(lowerCase, "third");
+  await git([...protocol, "push", "-q", "origin", "main"], lowerCase);
+  await git([...protocol, "fetch", "-q"], writer);
+  same(await git(["rev-parse", "origin/main"], writer), third, "lower-case push");
+  await git([...protocol, "pull", "-q", "--ff-only"], lowerCase);
+
   // Nothing in common at all.
   const stranger = `${workspace}/stranger-v${version}`;
   await git(["init", "-q", stranger]);
   await identify(stranger);
   await emptyCommits(stranger, 100);
   await git([...protocol, "fetch", "-q", remote, "main"], stranger);
-  same(await git(["rev-parse", "FETCH_HEAD"], stranger), second, "unrelated fetch");
+  same(await git(["rev-parse", "FETCH_HEAD"], stranger), third, "unrelated fetch");
   await git(["fsck", "--strict"], stranger);
 }
 
 try {
   let healthy = false;
-  for (let attempt = 0; attempt < 100 && !healthy; attempt += 1) {
+  for (let attempt = 0; attempt < 300 && !healthy; attempt += 1) {
     try {
       healthy = (await fetch(`${baseUrl}/health`)).ok;
     } catch (_error) {
