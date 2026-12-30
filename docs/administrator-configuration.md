@@ -71,9 +71,6 @@ instance.
 - Run consistent database/object-store backups using the [backup
   runbook](backup-runbook.md), and rehearse isolated restores using the
   [restore runbook](restore-runbook.md).
-- Schedule reachability-based garbage collection with the configured grace
-  period. Review its dry-run report before deleting unreachable objects, and
-  keep active quarantine roots protected.
 - During an upgrade or DDIC change, follow the [schema-change
   runbook](ddic-schema-runbook.md) and retain the pre-change backup.
 

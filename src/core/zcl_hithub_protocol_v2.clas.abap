@@ -27,7 +27,7 @@ CLASS zcl_hithub_protocol_v2 IMPLEMENTATION.
       cl_abap_char_utilities=>newline ).
     lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
     CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.
-    lv_text = cl_abap_codepage=>convert_to( source = 'fetch=shallow' &&
+    lv_text = cl_abap_codepage=>convert_to( source = 'fetch' &&
       cl_abap_char_utilities=>newline ).
     lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
     CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.

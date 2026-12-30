@@ -15,6 +15,12 @@ CLASS zcl_hithub_http DEFINITION
         server TYPE REF TO if_http_server
       RAISING
         cx_static_check.
+
+    "! The routes only know the path below the service node, a client needs the
+    "! node in front of it to follow a Location header.
+    METHODS complete_location
+      IMPORTING
+        server TYPE REF TO if_http_server.
 ENDCLASS.
 
 CLASS zcl_hithub_http IMPLEMENTATION.
@@ -22,6 +28,7 @@ CLASS zcl_hithub_http IMPLEMENTATION.
   METHOD if_http_extension~handle_request.
     TRY.
         dispatch( server ).
+        complete_location( server ).
       CATCH cx_static_check.
         " The exception text can carry technical detail, so the response says
         " no more than the local error middleware does about a failed request.
@@ -37,6 +44,17 @@ CLASS zcl_hithub_http IMPLEMENTATION.
           ls_error_problem-content_type ).
         server->response->set_data( ls_error_problem-body ).
     ENDTRY.
+  ENDMETHOD.
+
+  METHOD complete_location.
+    DATA(lv_location) = server->response->get_header_field( 'Location' ).
+    DATA(lv_service_path) = server->request->get_header_field( '~script_name' ).
+    IF lv_location IS INITIAL OR lv_service_path IS INITIAL.
+      RETURN.
+    ENDIF.
+    server->response->set_header_field(
+      name  = 'Location'
+      value = lv_service_path && lv_location ).
   ENDMETHOD.
 
   METHOD dispatch.
@@ -62,11 +80,9 @@ CLASS zcl_hithub_http IMPLEMENTATION.
         '"database":"not-configured"}' ).
     ELSEIF ls_route-kind = 'git-upload-pack'
         OR ls_route-kind = 'git-receive-pack'.
-      DATA lv_upload_repository_name TYPE string.
       DATA lv_upload_body TYPE xstring.
       DATA lv_receive_request TYPE abap_bool.
       DATA ls_upload_repository TYPE zif_hithub_metadata_store=>ty_repository.
-      DATA lt_upload_repositories TYPE zif_hithub_metadata_store=>ty_repositories.
       DATA lt_upload_references TYPE zif_hithub_metadata_store=>ty_references.
       DATA ls_upload_head TYPE zif_hithub_metadata_store=>ty_reference.
       DATA lv_upload_head_ref TYPE string.
@@ -99,15 +115,9 @@ CLASS zcl_hithub_http IMPLEMENTATION.
         lv_service = 'git-receive-pack'.
       ENDIF.
 
-      lv_upload_repository_name = ls_route-repository_name.
-      lt_upload_repositories =
-        lo_upload_metadata->list_repositories( ).
-      LOOP AT lt_upload_repositories INTO ls_upload_repository.
-        IF ls_upload_repository-name = lv_upload_repository_name.
-          EXIT.
-        ENDIF.
-        CLEAR ls_upload_repository.
-      ENDLOOP.
+      DATA(lo_upload_query) = NEW zcl_hithub_repository_query(
+        lo_upload_metadata ).
+      ls_upload_repository = lo_upload_query->find( ls_route-repository_name ).
       IF ls_upload_repository-id IS NOT INITIAL.
         lt_upload_references =
           lo_upload_metadata->list_references(
@@ -273,8 +283,8 @@ CLASS zcl_hithub_http IMPLEMENTATION.
           server->response->set_cdata( '{"status":"invalid-push"}' ).
         ENDIF.
       ELSEIF ls_upload_repository-id IS NOT INITIAL
-          AND lv_git_protocol CS 'version=2'
-          AND lv_service = 'git-upload-pack'.
+          AND lv_git_protocol CS 'version=2'.
+        " Only discovery carries ?service=, the command requests do not.
         lv_upload_request = server->request->get_data( ).
         ls_upload_packet = zcl_hithub_pkt_line_codec=>decode(
           lv_upload_request ).
@@ -328,25 +338,6 @@ CLASS zcl_hithub_http IMPLEMENTATION.
           DATA(lo_upload_compression) = NEW zcl_hithub_abap_compression( ).
           DATA(lo_upload_codec) = NEW zcl_hithub_pack_codec( lo_upload_compression ).
 
-          LOOP AT ls_fetch_request-wants INTO lv_upload_oid.
-            CLEAR ls_upload_key.
-            ls_upload_key-repository_id = ls_upload_repository-id.
-            ls_upload_key-algorithm = 'sha1'.
-            ls_upload_key-oid = lv_upload_oid.
-            lt_upload_keys = lo_reachability->walk( ls_upload_key ).
-            LOOP AT lt_upload_keys INTO ls_upload_key.
-              READ TABLE lt_upload_objects TRANSPORTING NO FIELDS
-                WITH KEY key-repository_id = ls_upload_key-repository_id
-                  key-algorithm = ls_upload_key-algorithm key-oid = ls_upload_key-oid.
-              IF sy-subrc = 0.
-                CONTINUE.
-              ENDIF.
-              ls_upload_object = lo_upload_reader->read( ls_upload_key ).
-              IF ls_upload_object-key-oid IS NOT INITIAL.
-                APPEND ls_upload_object TO lt_upload_objects.
-              ENDIF.
-            ENDLOOP.
-          ENDLOOP.
           LOOP AT ls_fetch_request-haves INTO lv_upload_oid.
             CLEAR ls_upload_key.
             ls_upload_key-repository_id = ls_upload_repository-id.
@@ -357,12 +348,37 @@ CLASS zcl_hithub_http IMPLEMENTATION.
               APPEND lv_upload_oid TO lt_upload_common_haves.
             ENDIF.
           ENDLOOP.
-          lv_upload_body = lo_upload_codec->repack( lt_upload_objects ).
-          lv_upload_body = zcl_hithub_v2_fetch=>build_response( lv_upload_body ).
           IF ls_fetch_request-haves IS NOT INITIAL
               AND ls_fetch_request-saw_done = abap_false.
             lv_upload_ack = zcl_hithub_v2_fetch=>build_acknowledgments(
               lt_upload_common_haves ).
+          ENDIF.
+          IF lv_upload_ack IS NOT INITIAL AND lt_upload_common_haves IS INITIAL.
+            " Nothing in common yet: the pack has to wait until the client has
+            " offered more commits or gives up with done.
+            lv_upload_body = lv_upload_ack.
+          ELSE.
+            LOOP AT ls_fetch_request-wants INTO lv_upload_oid.
+              CLEAR ls_upload_key.
+              ls_upload_key-repository_id = ls_upload_repository-id.
+              ls_upload_key-algorithm = 'sha1'.
+              ls_upload_key-oid = lv_upload_oid.
+              lt_upload_keys = lo_reachability->walk( ls_upload_key ).
+              LOOP AT lt_upload_keys INTO ls_upload_key.
+                READ TABLE lt_upload_objects TRANSPORTING NO FIELDS
+                  WITH KEY key-repository_id = ls_upload_key-repository_id
+                    key-algorithm = ls_upload_key-algorithm key-oid = ls_upload_key-oid.
+                IF sy-subrc = 0.
+                  CONTINUE.
+                ENDIF.
+                ls_upload_object = lo_upload_reader->read( ls_upload_key ).
+                IF ls_upload_object-key-oid IS NOT INITIAL.
+                  APPEND ls_upload_object TO lt_upload_objects.
+                ENDIF.
+              ENDLOOP.
+            ENDLOOP.
+            lv_upload_body = lo_upload_codec->repack( lt_upload_objects ).
+            lv_upload_body = zcl_hithub_v2_fetch=>build_response( lv_upload_body ).
             CONCATENATE lv_upload_ack lv_upload_body INTO lv_upload_body
               IN BYTE MODE.
           ENDIF.
@@ -391,27 +407,6 @@ CLASS zcl_hithub_http IMPLEMENTATION.
           DATA(lo_legacy_compression) = NEW zcl_hithub_abap_compression( ).
           DATA(lo_legacy_codec) = NEW zcl_hithub_pack_codec( lo_legacy_compression ).
 
-          LOOP AT ls_legacy_request-wants INTO lv_legacy_oid.
-            CLEAR ls_legacy_key.
-            ls_legacy_key-repository_id = ls_upload_repository-id.
-            ls_legacy_key-algorithm = 'sha1'.
-            ls_legacy_key-oid = lv_legacy_oid.
-            lt_legacy_keys = lo_legacy_reachability->walk( ls_legacy_key ).
-            LOOP AT lt_legacy_keys INTO ls_legacy_key.
-              READ TABLE lt_legacy_objects TRANSPORTING NO FIELDS
-                WITH KEY key-repository_id = ls_legacy_key-repository_id
-                  key-algorithm = ls_legacy_key-algorithm
-                  key-oid = ls_legacy_key-oid.
-              IF sy-subrc = 0.
-                CONTINUE.
-              ENDIF.
-              ls_legacy_object = lo_legacy_reader->read( ls_legacy_key ).
-              IF ls_legacy_object-key-oid IS NOT INITIAL.
-                APPEND ls_legacy_object TO lt_legacy_objects.
-              ENDIF.
-            ENDLOOP.
-          ENDLOOP.
-
           LOOP AT ls_legacy_request-haves INTO lv_legacy_oid.
             CLEAR ls_legacy_key.
             ls_legacy_key-repository_id = ls_upload_repository-id.
@@ -426,28 +421,54 @@ CLASS zcl_hithub_http IMPLEMENTATION.
           lv_legacy_negotiation = zcl_hithub_upload_negotiation=>build(
             is_request = ls_legacy_request
             it_common  = lt_legacy_common ).
-          lv_upload_body = lo_legacy_codec->repack( lt_legacy_objects ).
-          READ TABLE ls_legacy_request-capabilities
-            WITH KEY table_line = 'side-band-64k'
-            TRANSPORTING NO FIELDS.
-          IF sy-subrc = 0.
-            lv_legacy_sideband_requested = abap_true.
+          IF ls_legacy_request-saw_done = abap_false.
+            " Still negotiating: a pack sent before done is not expected and
+            " leaves the client waiting for an answer to its next offer.
+            lv_upload_body = lv_legacy_negotiation.
           ELSE.
+            LOOP AT ls_legacy_request-wants INTO lv_legacy_oid.
+              CLEAR ls_legacy_key.
+              ls_legacy_key-repository_id = ls_upload_repository-id.
+              ls_legacy_key-algorithm = 'sha1'.
+              ls_legacy_key-oid = lv_legacy_oid.
+              lt_legacy_keys = lo_legacy_reachability->walk( ls_legacy_key ).
+              LOOP AT lt_legacy_keys INTO ls_legacy_key.
+                READ TABLE lt_legacy_objects TRANSPORTING NO FIELDS
+                  WITH KEY key-repository_id = ls_legacy_key-repository_id
+                    key-algorithm = ls_legacy_key-algorithm
+                    key-oid = ls_legacy_key-oid.
+                IF sy-subrc = 0.
+                  CONTINUE.
+                ENDIF.
+                ls_legacy_object = lo_legacy_reader->read( ls_legacy_key ).
+                IF ls_legacy_object-key-oid IS NOT INITIAL.
+                  APPEND ls_legacy_object TO lt_legacy_objects.
+                ENDIF.
+              ENDLOOP.
+            ENDLOOP.
+            lv_upload_body = lo_legacy_codec->repack( lt_legacy_objects ).
             READ TABLE ls_legacy_request-capabilities
-              WITH KEY table_line = 'side-band'
+              WITH KEY table_line = 'side-band-64k'
               TRANSPORTING NO FIELDS.
             IF sy-subrc = 0.
               lv_legacy_sideband_requested = abap_true.
+            ELSE.
+              READ TABLE ls_legacy_request-capabilities
+                WITH KEY table_line = 'side-band'
+                TRANSPORTING NO FIELDS.
+              IF sy-subrc = 0.
+                lv_legacy_sideband_requested = abap_true.
+              ENDIF.
             ENDIF.
+            IF lv_legacy_sideband_requested = abap_true.
+              lv_legacy_sideband = zcl_hithub_sideband_output=>build(
+                lv_upload_body ).
+            ELSE.
+              lv_legacy_sideband = lv_upload_body.
+            ENDIF.
+            CONCATENATE lv_legacy_negotiation lv_legacy_sideband
+              INTO lv_upload_body IN BYTE MODE.
           ENDIF.
-          IF lv_legacy_sideband_requested = abap_true.
-            lv_legacy_sideband = zcl_hithub_sideband_output=>build(
-              lv_upload_body ).
-          ELSE.
-            lv_legacy_sideband = lv_upload_body.
-          ENDIF.
-          CONCATENATE lv_legacy_negotiation lv_legacy_sideband
-            INTO lv_upload_body IN BYTE MODE.
         ENDIF.
         IF lv_upload_body IS NOT INITIAL.
           server->response->set_status(
@@ -483,26 +504,19 @@ CLASS zcl_hithub_http IMPLEMENTATION.
         server->response->set_cdata( '{"status":"upload-pack-not-implemented"}' ).
       ENDIF.
     ELSEIF ls_route-kind = 'git-discovery'.
-      DATA lv_repository_name TYPE string.
       DATA lv_head_ref TYPE string.
       DATA lv_body TYPE xstring.
       DATA ls_repository TYPE zif_hithub_metadata_store=>ty_repository.
       DATA ls_head TYPE zif_hithub_metadata_store=>ty_reference.
-      DATA lt_repositories TYPE zif_hithub_metadata_store=>ty_repositories.
       DATA lt_references TYPE zif_hithub_metadata_store=>ty_references.
       DATA(lo_metadata) = zcl_hithub_persistence=>metadata_store( ).
 
-      lv_repository_name = ls_route-repository_name.
-      IF lv_repository_name IS NOT INITIAL.
-        lt_repositories = lo_metadata->list_repositories( ).
-        LOOP AT lt_repositories INTO ls_repository.
-          IF ls_repository-name = lv_repository_name.
-            EXIT.
-          ENDIF.
-          CLEAR ls_repository.
-        ENDLOOP.
-      ENDIF.
-      IF ls_repository-id IS NOT INITIAL AND lv_git_protocol CS 'version=2'.
+      DATA(lo_query) = NEW zcl_hithub_repository_query( lo_metadata ).
+      ls_repository = lo_query->find( ls_route-repository_name ).
+      " Protocol v2 has no push, so receive-pack always gets the v0 answer.
+      IF ls_repository-id IS NOT INITIAL
+          AND lv_git_protocol CS 'version=2'
+          AND lv_service = 'git-upload-pack'.
         lv_body = zcl_hithub_protocol_v2=>advertise( ).
       ELSEIF ls_repository-id IS NOT INITIAL.
         lv_head_ref = ls_repository-default_branch.
@@ -678,8 +692,9 @@ CLASS zcl_hithub_http IMPLEMENTATION.
                 iv_clean = lv_merge_clean ).
               IF ls_merge_result-success = abap_false.
                 DATA lv_merge_status TYPE i.
-                IF ls_merge_result-reason CS 'stale'
-                    OR ls_merge_result-reason CS 'references'.
+                IF ls_merge_result-reason = 'merge request head is stale'
+                    OR ls_merge_result-reason =
+                      'merge request references are stale'.
                   lv_merge_status = 412.
                 ELSEIF ls_merge_result-reason = 'pull request was not found'.
                   lv_merge_status = 404.

@@ -16,7 +16,7 @@
 
 1. Take and verify a consistent database/object-store backup using the
    [backup runbook](backup-runbook.md). Do not upgrade with receive-pack,
-   merge, purge, or garbage-collection work active.
+   merge, or purge work active.
 2. Import the target ABAP and persistence artifacts into a non-production SAP
    system or isolated local checkout. Keep the previous transport and backup
    immutable until acceptance.
@@ -64,8 +64,8 @@ documented procedure.
 2. Clone a release-critical repository, fetch a non-default ref, run
    `git fsck --strict`, and exercise representative REST issue, pull-request,
    audit, and ref reads.
-3. Confirm metrics, correlation IDs, timeout/overload responses, backup age,
-   and garbage-collection dry-run output are normal.
+3. Confirm metrics, correlation IDs, timeout/overload responses, and backup
+   age are normal.
 4. Obtain application, database/restore, and deployment-boundary sign-off
    before reopening writes or public traffic.
 

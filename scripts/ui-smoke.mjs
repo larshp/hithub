@@ -2,6 +2,7 @@ import {spawn} from "node:child_process";
 import {chromium} from "playwright";
 
 const port = 3500;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {...process.env, HITHUB_PORT: String(port)},
   stdio: "inherit",
@@ -12,7 +13,7 @@ try {
   let response;
   for (let attempt = 0; attempt < 300; attempt += 1) {
     try {
-      response = await fetch(`http://127.0.0.1:${port}/`);
+      response = await fetch(`${baseUrl}/`);
       if (response.ok) break;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -23,9 +24,9 @@ try {
       || !html.includes('id="main-content"') || !html.includes("HitHub")) {
     throw new Error("UI smoke test received an invalid global layout");
   }
-  const css = await fetch(`http://127.0.0.1:${port}/styles.css`);
+  const css = await fetch(`${baseUrl}/styles.css`);
   if (!css.ok) throw new Error("UI smoke test could not load styles.css");
-  const app = await fetch(`http://127.0.0.1:${port}/app.js`);
+  const app = await fetch(`${baseUrl}/app.js`);
   const appSource = await app.text();
   if (!app.ok || !appSource.includes("/api/repos")
       || !appSource.includes("repositoryRow")
@@ -93,11 +94,11 @@ try {
       || appSource.includes("innerHTML")) {
     throw new Error("UI smoke test could not load dashboard behavior");
   }
-  const route = await fetch(`http://127.0.0.1:${port}/ui/repos/demo`);
+  const route = await fetch(`${baseUrl}/ui/repos/demo`);
   if (!route.ok || !(await route.text()).includes("id=\"main-content\"")) {
     throw new Error("UI smoke test could not load the repository route shell");
   }
-  const created = await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  const created = await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {"content-type": "application/json"},
     body: JSON.stringify({name: "ui-issue-repository"}),
@@ -105,8 +106,7 @@ try {
   if (created.status !== 201) throw new Error("UI issue test repository creation failed");
   browser = await chromium.launch({headless: true});
   const page = await browser.newPage();
-  const sapServiceUrl = `http://127.0.0.1:${port}/sap/zhithub`;
-  await page.goto(`${sapServiceUrl}/?sap-client=100`, {waitUntil: "networkidle"});
+  await page.goto(`${baseUrl}/?sap-client=100`, {waitUntil: "networkidle"});
   await page.getByRole("link", {name: "ui-issue-repository"}).waitFor();
   if (await page.evaluate(() => document.documentElement.hidden)) {
     throw new Error("UI remained hidden after its stylesheet loaded");
@@ -131,12 +131,12 @@ try {
     throw new Error(`SICF-prefixed navigation escaped the service: ${newRepositoryHref}`);
   }
   await page.getByRole("link", {name: "New repository"}).click();
-  await page.waitForURL(`${sapServiceUrl}/ui/create`);
+  await page.waitForURL(`${baseUrl}/ui/create`);
   await page.getByRole("heading", {name: "Create a repository"}).waitFor();
   console.log("UI loads assets, API data, and routes below the SAP SICF prefix");
 
   await page.goto(
-    `http://127.0.0.1:${port}/ui/repos/ui-issue-repository/issues/new`,
+    `${baseUrl}/ui/repos/ui-issue-repository/issues/new`,
     {waitUntil: "networkidle"},
   );
   await page.getByLabel("Title").fill("UI issue");
@@ -168,24 +168,24 @@ try {
   await page.getByRole("button", {name: "Remove label needs-triage"}).click();
   await page.locator(".token", {hasText: "needs-triage"}).waitFor({state: "detached"});
   await page.goto(
-    `http://127.0.0.1:${port}/ui/repos/ui-issue-repository/issues`,
+    `${baseUrl}/ui/repos/ui-issue-repository/issues`,
     {waitUntil: "networkidle"},
   );
   await page.getByRole("link", {name: "Updated UI issue"}).waitFor();
   console.log("UI issue workflow passed");
 
-  const overview = await fetch(`http://127.0.0.1:${port}/api/repos/ui-issue-repository`);
+  const overview = await fetch(`${baseUrl}/api/repos/ui-issue-repository`);
   const overviewBody = await overview.json();
   const branches = await (await fetch(
-    `http://127.0.0.1:${port}/api/repos/ui-issue-repository/branches`,
+    `${baseUrl}/api/repos/ui-issue-repository/branches`,
   )).json();
   await page.goto(
-    `http://127.0.0.1:${port}/ui/repos/ui-issue-repository`,
+    `${baseUrl}/ui/repos/ui-issue-repository`,
     {waitUntil: "networkidle"},
   );
   await page.locator(".code-menu > summary").click();
   const cloneUrl = await page.getByLabel("HTTPS clone URL").inputValue();
-  if (cloneUrl !== `http://127.0.0.1:${port}/ui-issue-repository.git`) {
+  if (cloneUrl !== `${baseUrl}/ui-issue-repository.git`) {
     throw new Error(`UI clone URL is not reachable: ${cloneUrl}`);
   }
   const discovery = await fetch(`${cloneUrl}/info/refs?service=git-upload-pack`);
@@ -208,7 +208,7 @@ try {
   await page.getByRole("button", {name: /Create branch release\/ui/}).click();
   await page.waitForURL(/\/ui\/repos\/ui-issue-repository\/files\/release%2Fui$/);
   const createdBranches = await (await fetch(
-    `http://127.0.0.1:${port}/api/repos/ui-issue-repository/branches`,
+    `${baseUrl}/api/repos/ui-issue-repository/branches`,
   )).json();
   if (!createdBranches.some((item) => item.name === "refs/heads/release/ui")) {
     throw new Error("The switcher did not persist the new branch");
@@ -216,7 +216,7 @@ try {
   console.log("UI branch switcher created release/ui");
 
   await page.goto(
-    `http://127.0.0.1:${port}/ui/repos/ui-issue-repository/blob/main/README.md`,
+    `${baseUrl}/ui/repos/ui-issue-repository/blob/main/README.md`,
     {waitUntil: "networkidle"},
   );
   await page.getByRole("button", {name: "Edit this file"}).click();
@@ -225,13 +225,13 @@ try {
   await page.getByRole("button", {name: "Commit changes"}).click();
   await page.locator(".blob-viewer").getByText("Edited in the browser.").waitFor();
   const editedRaw = await (await fetch(
-    `http://127.0.0.1:${port}/api/repos/ui-issue-repository/contents/README.md?ref=main&format=raw`,
+    `${baseUrl}/api/repos/ui-issue-repository/contents/README.md?ref=main&format=raw`,
   )).text();
   if (editedRaw !== "# ui-issue-repository\n\nEdited in the browser.\n") {
     throw new Error(`The edited file was not committed: ${JSON.stringify(editedRaw)}`);
   }
   const historyAfterEdit = await (await fetch(
-    `http://127.0.0.1:${port}/api/repos/ui-issue-repository/commits?ref=main`,
+    `${baseUrl}/api/repos/ui-issue-repository/commits?ref=main`,
   )).json();
   if (historyAfterEdit.length !== 2
       || historyAfterEdit[0].message !== "Edit README from the browser") {
@@ -240,7 +240,7 @@ try {
   console.log("UI file edit committed to refs/heads/main");
 
   const pullRequest = await fetch(
-    `http://127.0.0.1:${port}/api/repos/ui-issue-repository/pulls`,
+    `${baseUrl}/api/repos/ui-issue-repository/pulls`,
     {
       method: "POST",
       headers: {"content-type": "application/json"},
@@ -259,7 +259,7 @@ try {
     throw new Error(`Issues and pull requests did not share numbering: ${pullId}`);
   }
   await page.goto(
-    `http://127.0.0.1:${port}/ui/repos/ui-issue-repository/pulls/${pullId}`,
+    `${baseUrl}/ui/repos/ui-issue-repository/pulls/${pullId}`,
     {waitUntil: "networkidle"},
   );
   await page.getByText(`#${pullId}`, {exact: true}).first().waitFor();

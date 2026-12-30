@@ -1,6 +1,7 @@
 import {spawn} from "node:child_process";
 
 const port = 3600;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const lines = [];
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {...process.env, HITHUB_PORT: String(port)},
@@ -14,7 +15,7 @@ try {
   let response;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
-      response = await fetch(`http://127.0.0.1:${port}/health`, {
+      response = await fetch(`${baseUrl}/health`, {
         headers: {"x-request-id": "logging-correlation"},
       });
       if (response.ok) break;
@@ -26,7 +27,7 @@ try {
   if (response.headers.get("x-request-id") !== "logging-correlation") {
     throw new Error("request correlation ID was not returned");
   }
-  await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -48,9 +49,9 @@ try {
   }).filter(Boolean);
   const started = records.find((record) => record.event === "server.started");
   if (!started
-      || started.url !== `http://127.0.0.1:${port}`
+      || started.url !== `${baseUrl}/`
       || !records.some((record) => record.event === "http.request"
-        && record.method === "GET" && record.path === "/health"
+        && record.method === "GET" && record.path === "/sap/zhithub/health"
         && record.request_id === "logging-correlation"
         && record.status === 200
         && Number.isInteger(record.duration_ms))) {

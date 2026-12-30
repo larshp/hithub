@@ -33,7 +33,7 @@ test("creates a repository from the browser", async ({page}) => {
     }
     await json(route, []);
   });
-  await page.goto("/ui/create");
+  await page.goto("ui/create");
   await expect(page.locator("#repository-name")).toBeFocused();
   await page.locator("#repository-name").fill("browser-repository");
   await page.locator("#repository-description").fill("Created in a browser test.");
@@ -43,7 +43,7 @@ test("creates a repository from the browser", async ({page}) => {
 
 test("a caller creates a repository through the real web UI", async ({page}, testInfo) => {
   const name = `e2e-${Date.now()}-${testInfo.workerIndex}`;
-  await page.goto("/ui/create");
+  await page.goto("ui/create");
   await page.locator("#repository-name").fill(name);
   await page.getByRole("button", {name: "Create repository"}).click();
   await page.waitForURL(new RegExp(`/ui/repos/${name}$`));
@@ -51,12 +51,12 @@ test("a caller creates a repository through the real web UI", async ({page}, tes
 
 test("the repository overview displays its clone URL in the Code menu", async ({page}, testInfo) => {
   const name = `clone-${Date.now()}-${testInfo.workerIndex}`;
-  await page.goto("/ui/create");
+  await page.goto("ui/create");
   await page.locator("#repository-name").fill(name);
   await page.getByRole("button", {name: "Create repository"}).click();
   await page.waitForURL(new RegExp(`/ui/repos/${name}$`));
   await page.locator(".code-menu summary").click();
-  const cloneUrl = `${new URL(page.url()).origin}/${name}.git`;
+  const cloneUrl = `${new URL(page.url()).origin}/sap/zhithub/${name}.git`;
   await expect(page.locator(".clone-field input")).toHaveValue(cloneUrl);
   const discovery = await page.request.get(
     `${cloneUrl}/info/refs?service=git-upload-pack`,
@@ -69,9 +69,9 @@ test("the repository overview displays its clone URL in the Code menu", async ({
   await expect(page.getByText("Files on main")).toHaveCount(0);
   await expect(page.locator("#tags")).toHaveCount(0);
   await expect(page.getByText("Recent activity")).toHaveCount(0);
-  await page.goto(`/ui/repos/${name}/files/main`);
+  await page.goto(`ui/repos/${name}/files/main`);
   await expect(page.locator(".tree-list")).toContainText("README.md");
-  await page.goto(`/ui/repos/${name}/commits/main`);
+  await page.goto(`ui/repos/${name}/commits/main`);
   await expect(page.locator(".commit-list")).toContainText("Initial commit");
   await page.getByRole("link", {name: "Initial commit"}).click();
   await expect(page.locator(".commit-message")).toContainText("Initial commit");
@@ -104,12 +104,12 @@ test("browses every object in the abapGit interoperability fixture", async ({pag
       ];
     await json(route, {entries});
   });
-  await page.goto("/ui/repos/fixture/files/main");
+  await page.goto("ui/repos/fixture/files/main");
   await expect(page.locator(".tree-list")).toContainText(".abapgit.xml");
-  await page.goto("/ui/repos/fixture/files/main/src");
+  await page.goto("ui/repos/fixture/files/main/src");
   await expect(page.locator(".tree-list")).toContainText("zcl_hithub_fixture.clas.abap");
   for (const path of fixtureFiles) {
-    await page.goto(`/ui/repos/fixture/blob/main/${path}`);
+    await page.goto(`ui/repos/fixture/blob/main/${path}`);
     await expect(page.locator(".source-code")).toContainText(contents.get(path).trim().split("\n")[0]);
   }
 });
@@ -129,7 +129,7 @@ test("browses a repository tree", async ({page}) => {
       {name: "src", type: "tree", last_commit: "Add source", last_commit_at: 1704067200},
     ],
   }));
-  await page.goto("/ui/repos/demo");
+  await page.goto("ui/repos/demo");
   await expect(page.locator(".ref-switcher-name")).toHaveText("main");
   await expect(page.locator(".contents-commit")).toContainText("Document the project");
   await expect(page.locator(".tree-entry-time")).toHaveCount(2);
@@ -156,7 +156,7 @@ test("filters branches and tags in the reference switcher", async ({page}) => {
     {name: "refs/tags/v1.0.0", oid: "d".repeat(40), algorithm: "sha1", version: 1},
   ]));
   await page.route("**/api/repos/demo/contents/**", async (route) => json(route, {entries: []}));
-  await page.goto("/ui/repos/demo");
+  await page.goto("ui/repos/demo");
   await page.locator(".ref-switcher-summary").click();
   await expect(page.getByText("Switch branches/tags")).toBeVisible();
   await expect(page.locator("#ref-panel-branches .ref-item:visible")).toHaveCount(3);
@@ -200,7 +200,7 @@ test("creates a branch from the reference switcher", async ({page}) => {
   });
   await page.route("**/api/repos/demo/tags", async (route) => json(route, []));
   await page.route("**/api/repos/demo/contents/**", async (route) => json(route, {entries: []}));
-  await page.goto("/ui/repos/demo");
+  await page.goto("ui/repos/demo");
   await page.locator(".ref-switcher-summary").click();
   await page.getByLabel("Find or create a branch").fill("feature/switcher");
   await page.getByRole("button", {name: /Create branch feature\/switcher/}).click();
@@ -232,7 +232,7 @@ test("reports a rejected branch name in the reference switcher", async ({page}) 
   });
   await page.route("**/api/repos/demo/tags", async (route) => json(route, []));
   await page.route("**/api/repos/demo/contents/**", async (route) => json(route, {entries: []}));
-  await page.goto("/ui/repos/demo");
+  await page.goto("ui/repos/demo");
   await page.locator(".ref-switcher-summary").click();
   await page.getByLabel("Find or create a branch").fill("bad..name");
   await page.getByRole("button", {name: /Create branch bad\.\.name/}).click();
@@ -248,7 +248,7 @@ test("shows the supported repository navigation and pull requests", async ({page
       target_ref: "refs/heads/main", base_oid: "base", head_oid: "head", version: 1,
     },
   ]));
-  await page.goto("/ui/repos/demo/pulls");
+  await page.goto("ui/repos/demo/pulls");
   await expect(page.locator(".repository-tabs")).toContainText("CodeIssues0Pull requests1More");
   await expect(page.locator(".repository-tab.is-active")).toContainText("Pull requests");
   await expect(page.locator(".repository-type-badge")).toHaveCount(0);
@@ -257,7 +257,7 @@ test("shows the supported repository navigation and pull requests", async ({page
   await expect(page.locator(".pull-request-list")).toContainText("feature into main");
   await expect(page.locator(".pull-request-list")).toContainText("#pull-1");
   await expect(page.getByRole("link", {name: "New pull request"})).toHaveAttribute(
-    "href", "/ui/repos/demo/pulls/new",
+    "href", "/sap/zhithub/ui/repos/demo/pulls/new",
   );
 });
 
@@ -265,7 +265,7 @@ test("keeps secondary repository navigation in More on mobile", async ({page}) =
   await page.setViewportSize({width: 390, height: 844});
   await page.route("**/api/repos/demo/issues", async (route) => json(route, []));
   await page.route("**/api/repos/demo/pulls", async (route) => json(route, []));
-  await page.goto("/ui/repos/demo/issues");
+  await page.goto("ui/repos/demo/issues");
   await expect(page.locator(".repository-more > summary")).toBeVisible();
   await page.locator(".repository-more > summary").click();
   await expect(page.getByRole("link", {name: "Audit"})).toBeVisible();
@@ -285,7 +285,7 @@ test("filters compact issue rows by state and search", async ({page}) => {
       actor: "bob", created_at: "20260829120000", updated_at: "20260829120000", version: 2,
     },
   ]));
-  await page.goto("/ui/repos/demo/issues");
+  await page.goto("ui/repos/demo/issues");
   await expect(page.getByRole("link", {name: "Open keyboard shortcuts"})).toBeVisible();
   await expect(page.getByRole("link", {name: "Retired navigation"})).toHaveCount(0);
   await page.getByRole("button", {name: "1 Closed"}).click();
@@ -296,15 +296,15 @@ test("filters compact issue rows by state and search", async ({page}) => {
 
 test("numbers issues sequentially through the real web UI", async ({page}, testInfo) => {
   const name = `numbered-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
   for (const [index, title] of [[1, "First reported"], [2, "Second reported"]]) {
-    await page.goto(`/ui/repos/${name}/issues/new`);
+    await page.goto(`ui/repos/${name}/issues/new`);
     await page.getByLabel("Title").fill(title);
     await page.getByRole("button", {name: "Create issue"}).click();
     await page.waitForURL(new RegExp(`/ui/repos/${name}/issues/${index}$`));
     await expect(page.locator(".detail-title-line")).toContainText(`#${index}`);
   }
-  await page.goto(`/ui/repos/${name}/issues`);
+  await page.goto(`ui/repos/${name}/issues`);
   const rows = page.locator(".work-row-content p");
   await expect(rows.first()).toContainText("#2");
   await expect(rows.last()).toContainText("#1");
@@ -330,7 +330,7 @@ test("shows pull request conversation and changed files tabs", async ({page}) =>
     files: [{path: "README", patch: "@@ -1 +1 @@\n-old line\n+new line"}],
     additions: 1, deletions: 1, summary: {added: 0, modified: 1, deleted: 0, total: 1},
   }));
-  await page.goto("/ui/repos/demo/pulls/pull-1");
+  await page.goto("ui/repos/demo/pulls/pull-1");
   await expect(page.getByRole("heading", {name: "feature into main"})).toBeVisible();
   await expect(page.getByRole("button", {name: "Ready for review"})).toBeVisible();
   await expect(page.locator(".pull-comment")).toContainText("Nice cleanup");
@@ -369,7 +369,7 @@ test("shows the pull request title, description, author and tab counts", async (
       ? [{oid: "shared"}]
       : [{oid: "head-2"}, {oid: "head-1"}, {oid: "shared"}]);
   });
-  await page.goto("/ui/repos/demo/pulls/pull-3");
+  await page.goto("ui/repos/demo/pulls/pull-3");
   await expect(page.getByRole("heading", {name: "Rename the helper"})).toBeVisible();
   await expect(page.locator(".work-detail-state-line")).toContainText("erin wants to merge");
   await expect(page.locator(".timeline-card").first()).toContainText("erin commented");
@@ -389,7 +389,7 @@ test("falls back to the branch names for a pull request opened before titles", a
   }));
   await page.route("**/api/repos/demo/pulls/pull-4/reviews", async (route) => json(route, []));
   await page.route("**/api/repos/demo/pulls/pull-4/comments", async (route) => json(route, []));
-  await page.goto("/ui/repos/demo/pulls/pull-4");
+  await page.goto("ui/repos/demo/pulls/pull-4");
   await expect(page.getByRole("heading", {name: "feature into main"})).toBeVisible();
   await expect(page.locator(".work-detail-state-line")).toContainText("unknown wants to merge");
   await expect(page.locator(".timeline-card").first()).toContainText("No description provided.");
@@ -412,7 +412,7 @@ test("submits a pull request review from the conversation tab", async ({page}) =
     })));
   });
   await page.route("**/api/repos/demo/pulls/pull-2/comments", async (route) => json(route, []));
-  await page.goto("/ui/repos/demo/pulls/pull-2");
+  await page.goto("ui/repos/demo/pulls/pull-2");
   await page.getByLabel("Add a comment").fill("Ship it");
   await page.getByLabel("Review verdict").selectOption("approved");
   await page.getByRole("button", {name: "Submit"}).click();
@@ -444,7 +444,7 @@ test("edits issue labels and assignees from the sidebar", async ({page}) => {
   await page.route("**/api/repos/demo/issues/issue-1/assignees", async (route) => json(
     route, assignees.map((actor) => ({actor})),
   ));
-  await page.goto("/ui/repos/demo/issues/issue-1");
+  await page.goto("ui/repos/demo/issues/issue-1");
   await expect(page.locator(".token", {hasText: "alice"})).toBeVisible();
   await page.getByLabel("Add label").fill("regression");
   await page.locator(".metadata-tokens")
@@ -476,7 +476,7 @@ test("creates pull requests from branch selections without technical ID fields",
     id: "7", state: "draft", source_ref: "refs/heads/feature",
     target_ref: "refs/heads/main", base_oid: "a".repeat(40), head_oid: "b".repeat(40), version: 1,
   }));
-  await page.goto("/ui/repos/demo/pulls/new");
+  await page.goto("ui/repos/demo/pulls/new");
   await expect(page.getByLabel("Base")).toHaveValue("refs/heads/main");
   await expect(page.getByLabel("Compare")).toHaveValue("refs/heads/feature");
   await expect(page.getByLabel(/object ID|pull request ID/i)).toHaveCount(0);
@@ -540,36 +540,36 @@ test("enables comparing once the references are loaded", async ({page}) => {
 
 test("shares one number sequence between issues and pull requests", async ({page}, testInfo) => {
   const name = `shared-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
-  const branches = await (await page.request.get(`/api/repos/${name}/branches`)).json();
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
+  const branches = await (await page.request.get(`api/repos/${name}/branches`)).json();
   const main = branches[0].oid;
-  expect((await page.request.post(`/api/repos/${name}/branches`, {
+  expect((await page.request.post(`api/repos/${name}/branches`, {
     data: {name: "feature", oid: main},
   })).status()).toBe(201);
 
-  await page.goto(`/ui/repos/${name}/issues/new`);
+  await page.goto(`ui/repos/${name}/issues/new`);
   await page.getByLabel("Title").fill("Reported first");
   await page.getByRole("button", {name: "Create issue"}).click();
   await page.waitForURL(new RegExp(`/ui/repos/${name}/issues/1$`));
 
-  await page.goto(`/ui/repos/${name}/pulls/new`);
+  await page.goto(`ui/repos/${name}/pulls/new`);
   await page.getByRole("button", {name: "Create pull request"}).click();
   await page.waitForURL(new RegExp(`/ui/repos/${name}/pulls/2$`));
   await expect(page.locator(".detail-title-line")).toContainText("#2");
 
-  await page.goto(`/ui/repos/${name}/issues/new`);
+  await page.goto(`ui/repos/${name}/issues/new`);
   await page.getByLabel("Title").fill("Reported after the pull request");
   await page.getByRole("button", {name: "Create issue"}).click();
   await page.waitForURL(new RegExp(`/ui/repos/${name}/issues/3$`));
 
-  const issues = await (await page.request.get(`/api/repos/${name}/issues`)).json();
-  const pulls = await (await page.request.get(`/api/repos/${name}/pulls`)).json();
+  const issues = await (await page.request.get(`api/repos/${name}/issues`)).json();
+  const pulls = await (await page.request.get(`api/repos/${name}/pulls`)).json();
   expect(issues.map((item) => item.id)).toEqual(["3", "1"]);
   expect(pulls.map((item) => item.id)).toEqual(["2"]);
 });
 
 test("compares references through the real comparison API", async ({page}) => {
-  await page.goto("/ui/repos/compare-fixture/compare");
+  await page.goto("ui/repos/compare-fixture/compare");
   await page.locator("#compare-base").selectOption("refs/heads/main");
   await page.locator("#compare-head").selectOption("refs/heads/feature");
   await page.getByRole("button", {name: "Compare"}).click();
@@ -586,7 +586,7 @@ test("compares references through the real comparison API", async ({page}) => {
 });
 
 test("reports an unchanged comparison without a diff", async ({page}) => {
-  await page.goto("/ui/repos/compare-fixture/compare");
+  await page.goto("ui/repos/compare-fixture/compare");
   await page.locator("#compare-base").selectOption("refs/heads/main");
   await page.locator("#compare-head").selectOption("refs/heads/main");
   await page.getByRole("button", {name: "Compare"}).click();
@@ -600,18 +600,18 @@ test("reports an unchanged comparison without a diff", async ({page}) => {
 
 test("lists commits grouped by date with copy and browse actions", async ({page}, testInfo) => {
   const name = `commits-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
-  expect((await page.request.put(`/api/repos/${name}/contents/README.md`, {
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
+  expect((await page.request.put(`api/repos/${name}/contents/README.md`, {
     data: {
       ref: "main",
       message: "Describe the layout\n\nExplains where things live\nand why.",
       content: `# ${name}\n\ndescribed\n`,
     },
   })).status()).toBe(200);
-  const commits = await (await page.request.get(`/api/repos/${name}/commits?ref=main`)).json();
+  const commits = await (await page.request.get(`api/repos/${name}/commits?ref=main`)).json();
   const newest = commits[0];
 
-  await page.goto(`/ui/repos/${name}/commits/main`);
+  await page.goto(`ui/repos/${name}/commits/main`);
   await expect(page.locator(".commit-count")).toContainText("2 commits on main");
   await expect(page.locator(".commit-group")).toHaveCount(1);
   await expect(page.locator(".commit-group-heading")).toContainText(/^Commits on /);
@@ -637,12 +637,12 @@ test("lists commits grouped by date with copy and browse actions", async ({page}
 
 test("switches branches from the commits page", async ({page}, testInfo) => {
   const name = `commit-refs-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
-  const branches = await (await page.request.get(`/api/repos/${name}/branches`)).json();
-  expect((await page.request.post(`/api/repos/${name}/branches`, {
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
+  const branches = await (await page.request.get(`api/repos/${name}/branches`)).json();
+  expect((await page.request.post(`api/repos/${name}/branches`, {
     data: {name: "release", oid: branches[0].oid},
   })).status()).toBe(201);
-  await page.goto(`/ui/repos/${name}/commits/main`);
+  await page.goto(`ui/repos/${name}/commits/main`);
   await expect(page.locator(".ref-switcher-name")).toHaveText("main");
   await page.locator(".ref-switcher-summary").click();
   await page.locator(".ref-item", {hasText: "release"}).click();
@@ -652,8 +652,8 @@ test("switches branches from the commits page", async ({page}, testInfo) => {
 
 test("edits a text file and commits it to the branch", async ({page}, testInfo) => {
   const name = `editing-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
-  await page.goto(`/ui/repos/${name}/blob/main/README.md`);
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
+  await page.goto(`ui/repos/${name}/blob/main/README.md`);
   await expect(page.locator(".blob-viewer")).toContainText(name);
 
   await page.getByRole("button", {name: "Edit this file"}).click();
@@ -671,21 +671,21 @@ test("edits a text file and commits it to the branch", async ({page}, testInfo) 
   await page.getByRole("button", {name: "Commit changes"}).click();
   await expect(page.locator(".blob-viewer")).toContainText("Documented.");
 
-  await page.goto(`/ui/repos/${name}/commits/main`);
+  await page.goto(`ui/repos/${name}/commits/main`);
   await expect(page.locator(".commit-list")).toContainText("Document the repository");
   await expect(page.locator(".commit-list")).toContainText("Initial commit");
 });
 
 test("refuses a file edit that would overwrite a moved branch", async ({page}, testInfo) => {
   const name = `stale-edit-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
-  await page.goto(`/ui/repos/${name}/blob/main/README.md`);
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
+  await page.goto(`ui/repos/${name}/blob/main/README.md`);
   await page.getByRole("button", {name: "Edit this file"}).click();
   await page.locator("#file-editor-content").fill("mine\n");
 
   // Someone else commits to the branch while the editor is open.
   const behindTheBack = await page.request.put(
-    `/api/repos/${name}/contents/README.md`,
+    `api/repos/${name}/contents/README.md`,
     {data: {ref: "main", message: "Landed first", content: "theirs\n"}},
   );
   expect(behindTheBack.status()).toBe(200);
@@ -696,19 +696,19 @@ test("refuses a file edit that would overwrite a moved branch", async ({page}, t
   );
   await expect(page.locator("#file-editor-content")).toHaveValue("mine\n");
   const raw = await page.request.get(
-    `/api/repos/${name}/contents/README.md?ref=main&format=raw`,
+    `api/repos/${name}/contents/README.md?ref=main&format=raw`,
   );
   expect(await raw.text()).toBe("theirs\n");
 });
 
 test("offers no file editing on a tag", async ({page}, testInfo) => {
   const name = `tag-readonly-${Date.now()}-${testInfo.workerIndex}`;
-  expect((await page.request.post("/api/repos", {data: {name}})).status()).toBe(201);
-  const branches = await (await page.request.get(`/api/repos/${name}/branches`)).json();
-  expect((await page.request.post(`/api/repos/${name}/tags`, {
+  expect((await page.request.post("api/repos", {data: {name}})).status()).toBe(201);
+  const branches = await (await page.request.get(`api/repos/${name}/branches`)).json();
+  expect((await page.request.post(`api/repos/${name}/tags`, {
     data: {name: "v1", oid: branches[0].oid},
   })).status()).toBe(201);
-  await page.goto(`/ui/repos/${name}/blob/v1/README.md`);
+  await page.goto(`ui/repos/${name}/blob/v1/README.md`);
   await expect(page.locator(".blob-viewer")).toContainText(name);
   await expect(page.getByRole("button", {name: "Edit this file"})).toBeHidden();
   await expect(page.getByRole("link", {name: "Download raw"})).toBeVisible();
@@ -731,9 +731,9 @@ test("falls back for binary and oversized blobs", async ({page}) => {
       body: "large text",
     });
   });
-  await page.goto("/ui/repos/demo/blob/main/binary.bin");
+  await page.goto("ui/repos/demo/blob/main/binary.bin");
   await expect(page.locator(".blob-fallback")).toContainText("binary file");
-  await page.goto("/ui/repos/demo/blob/main/large.txt");
+  await page.goto("ui/repos/demo/blob/main/large.txt");
   await expect(page.locator(".blob-fallback")).toContainText("too large");
 });
 
@@ -745,7 +745,7 @@ test("renders supported Markdown without executable markup", async ({page}) => {
   }));
   await page.route("**/api/repos/demo/branches", async (route) => json(route, []));
   await page.route("**/api/repos/demo/tags", async (route) => json(route, []));
-  await page.goto("/ui/repos/demo");
+  await page.goto("ui/repos/demo");
   await expect(page.locator(".readme-content")).toContainText("<img src=x onerror=alert(1)>");
   await expect(page.locator(".readme-content img")).toHaveCount(0);
   await expect(page.locator(".readme-code")).toContainText("const safe = true;");

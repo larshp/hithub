@@ -34,6 +34,7 @@ CLASS zcl_hithub_reachability IMPLEMENTATION.
     DATA ls_child TYPE zif_hithub_object_store=>ty_object_key.
     DATA ls_object TYPE zif_hithub_object_store=>ty_object.
     DATA ls_commit TYPE zcl_hithub_commit_codec=>ty_commit.
+    DATA ls_tag TYPE zcl_hithub_tag_codec=>ty_tag.
     DATA lt_entries TYPE zcl_hithub_tree_codec=>ty_entries.
     DATA ls_entry TYPE zcl_hithub_tree_codec=>ty_entry.
     DATA lv_index TYPE i.
@@ -95,6 +96,21 @@ CLASS zcl_hithub_reachability IMPLEMENTATION.
             APPEND ls_child TO lt_queue.
           ENDIF.
         ENDLOOP.
+      ELSEIF ls_object-type = 'tag'.
+        ls_tag = zcl_hithub_tag_codec=>decode( ls_object-payload ).
+        IF ls_tag-object IS INITIAL.
+          CONTINUE.
+        ENDIF.
+        CLEAR ls_child.
+        ls_child-repository_id = ls_key-repository_id.
+        ls_child-algorithm = ls_key-algorithm.
+        ls_child-oid = ls_tag-object.
+        READ TABLE rt_keys WITH KEY repository_id = ls_child-repository_id
+          algorithm = ls_child-algorithm oid = ls_child-oid TRANSPORTING NO FIELDS.
+        IF sy-subrc <> 0.
+          APPEND ls_child TO rt_keys.
+          APPEND ls_child TO lt_queue.
+        ENDIF.
       ENDIF.
     ENDWHILE.
   ENDMETHOD.

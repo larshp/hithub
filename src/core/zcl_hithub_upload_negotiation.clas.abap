@@ -59,9 +59,32 @@ CLASS zcl_hithub_upload_negotiation IMPLEMENTATION.
       lv_text = cl_abap_codepage=>convert_to( source = lv_line ).
       lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
       CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.
+      IF lv_ack_mode IS INITIAL.
+        " Without multi_ack the client reads a single line, a second ACK
+        " would be taken for the start of the pack.
+        EXIT.
+      ENDIF.
     ENDLOOP.
 
-    IF lv_common_found = abap_false.
+    IF lv_ack_mode IS NOT INITIAL AND lv_common_found = abap_true.
+      READ TABLE lt_acked INTO lv_oid INDEX lines( lt_acked ).
+      CLEAR lv_line.
+      IF is_request-saw_done = abap_true.
+        " The plain ACK closes the negotiation, the pack follows.
+        lv_line = |ACK { lv_oid }| && cl_abap_char_utilities=>newline.
+      ELSEIF lv_ack_mode = 'detailed'.
+        " One common commit is enough to build the pack.
+        lv_line = |ACK { lv_oid } ready| && cl_abap_char_utilities=>newline.
+      ENDIF.
+      IF lv_line IS NOT INITIAL.
+        lv_text = cl_abap_codepage=>convert_to( source = lv_line ).
+        lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).
+        CONCATENATE rv_response lv_packet INTO rv_response IN BYTE MODE.
+      ENDIF.
+    ENDIF.
+
+    IF lv_common_found = abap_false
+        OR ( lv_ack_mode IS NOT INITIAL AND is_request-saw_done = abap_false ).
       lv_text = cl_abap_codepage=>convert_to(
         source = 'NAK' && cl_abap_char_utilities=>newline ).
       lv_packet = zcl_hithub_pkt_line_codec=>encode( lv_text ).

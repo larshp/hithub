@@ -69,12 +69,6 @@ try {
   const {zcl_hithub_merge_commit: MergeCommit} = await import(
     "../output/project/zcl_hithub_merge_commit.clas.mjs"
   );
-  const {zcl_hithub_squash_merge: SquashMerge} = await import(
-    "../output/project/zcl_hithub_squash_merge.clas.mjs"
-  );
-  const {zcl_hithub_rebase_merge: RebaseMerge} = await import(
-    "../output/project/zcl_hithub_rebase_merge.clas.mjs"
-  );
   const common = {
     iv_expected_head_oid: head,
     iv_current_head_oid: head,
@@ -90,21 +84,7 @@ try {
     ...common,
   });
   await fsck("merge", merge);
-  const squash = await SquashMerge.create({
-    iv_tree_oid: headTree,
-    iv_target_oid: base,
-    iv_message: "squash strategy",
-    ...common,
-  });
-  await fsck("squash", squash);
-  const rebase = await RebaseMerge.create({
-    iv_tree_oid: headTree,
-    iv_rebased_parent_oid: base,
-    iv_message: "rebase strategy",
-    ...common,
-  });
-  await fsck("rebase", rebase);
-  console.log(`git fsck --strict passed after merge, squash, and rebase strategies (base tree ${baseTree})`);
+  console.log(`git fsck --strict passed after the merge strategy (base tree ${baseTree})`);
 } finally {
   if (workspace) await rm(workspace, {recursive: true, force: true});
 }

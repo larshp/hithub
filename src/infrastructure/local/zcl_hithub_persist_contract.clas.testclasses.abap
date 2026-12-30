@@ -4,7 +4,7 @@ CLASS ltcl_persist_contract DEFINITION
   RISK LEVEL HARMLESS.
 
   PRIVATE SECTION.
-    METHODS preserves_fixture_contract FOR TESTING RAISING cx_static_check.
+    METHODS encodes_canonical_commit FOR TESTING RAISING cx_static_check.
     METHODS repository_roundtrip FOR TESTING RAISING cx_static_check.
     METHODS reference_compare_and_swap FOR TESTING RAISING cx_static_check.
     METHODS object_roundtrip FOR TESTING RAISING cx_static_check.
@@ -14,34 +14,10 @@ ENDCLASS.
 
 CLASS ltcl_persist_contract IMPLEMENTATION.
 
-  METHOD preserves_fixture_contract.
-    DATA ls_repository TYPE zif_hithub_metadata_store=>ty_repository.
+  METHOD encodes_canonical_commit.
     DATA ls_commit TYPE zcl_hithub_commit_codec=>ty_commit.
-    DATA ls_reference TYPE zif_hithub_metadata_store=>ty_reference.
     DATA lv_payload TYPE xstring.
     DATA lv_oid TYPE string.
-
-    ls_repository-id = 'repo-fixture-000000000000000000000000000000'.
-    ls_repository-name = 'fixture-repository'.
-    ls_repository-description = 'Deterministic HitHub persistence fixture'.
-    ls_repository-default_branch = 'refs/heads/main'.
-    ls_repository-version = 1.
-    ls_repository-deleted = abap_false.
-
-    cl_abap_unit_assert=>assert_equals(
-      act = ls_repository-id
-      exp = 'repo-fixture-000000000000000000000000000000' ).
-    cl_abap_unit_assert=>assert_equals(
-      act = ls_repository-name
-      exp = 'fixture-repository' ).
-    cl_abap_unit_assert=>assert_equals(
-      act = ls_repository-description
-      exp = 'Deterministic HitHub persistence fixture' ).
-    cl_abap_unit_assert=>assert_equals(
-      act = ls_repository-default_branch
-      exp = 'refs/heads/main' ).
-    cl_abap_unit_assert=>assert_equals( act = ls_repository-version exp = 1 ).
-    cl_abap_unit_assert=>assert_false( act = ls_repository-deleted ).
 
     ls_commit-tree = '1111111111111111111111111111111111111111'.
     ls_commit-author =
@@ -55,37 +31,6 @@ CLASS ltcl_persist_contract IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
       act = lv_oid
       exp = '962dc6e57082fe02604d1a93d0dd2d833da2dcfc' ).
-
-    ls_reference-repository_id = ls_repository-id.
-    ls_reference-name = 'refs/heads/main'.
-    ls_reference-algorithm = 'sha1'.
-    ls_reference-oid = lv_oid.
-    ls_reference-symbolic_target = ''.
-    ls_reference-version = 1.
-    cl_abap_unit_assert=>assert_equals(
-      act = ls_reference-repository_id
-      exp = ls_repository-id ).
-    cl_abap_unit_assert=>assert_equals(
-      act = ls_reference-name
-      exp = 'refs/heads/main' ).
-    cl_abap_unit_assert=>assert_equals(
-      act = ls_reference-algorithm
-      exp = 'sha1' ).
-    cl_abap_unit_assert=>assert_equals( act = ls_reference-oid exp = lv_oid ).
-    cl_abap_unit_assert=>assert_initial( act = ls_reference-symbolic_target ).
-    cl_abap_unit_assert=>assert_equals( act = ls_reference-version exp = 1 ).
-
-    CLEAR ls_commit.
-    ls_commit-tree = '1111111111111111111111111111111111111111'.
-    ls_commit-author =
-      'Fixture Author <fixture@example.invalid> 1704067200 +0000'.
-    ls_commit-committer = ls_commit-author.
-    ls_commit-message = |Ref target| && cl_abap_char_utilities=>newline.
-    lv_payload = zcl_hithub_commit_codec=>encode( ls_commit ).
-    lv_oid = zcl_hithub_object_id=>calculate(
-      iv_type = 'commit' iv_payload = lv_payload ).
-    ls_reference-oid = lv_oid.
-    cl_abap_unit_assert=>assert_equals( act = ls_reference-oid exp = lv_oid ).
   ENDMETHOD.
 
   METHOD repository_roundtrip.

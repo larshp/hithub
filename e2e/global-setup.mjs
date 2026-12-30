@@ -4,7 +4,7 @@
 // parallel workers hitting those cold paths at once was enough to blow the
 // per-test timeout. Exercise every path the suite depends on once, up front,
 // so the tests measure the app rather than its warm-up.
-const baseURL = "http://127.0.0.1:3600";
+const baseURL = "http://127.0.0.1:3600/sap/zhithub";
 const json = {"content-type": "application/json"};
 const repository = `warmup-${Date.now()}`;
 

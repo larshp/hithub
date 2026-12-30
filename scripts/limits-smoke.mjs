@@ -1,6 +1,7 @@
 import {spawn} from "node:child_process";
 
 const port = 3400;
+const baseUrl = `http://127.0.0.1:${port}/sap/zhithub`;
 const child = spawn(process.execPath, ["server/index.mjs"], {
   env: {
     ...process.env,
@@ -16,7 +17,7 @@ try {
   let ready = false;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     try {
-      ready = (await fetch(`http://127.0.0.1:${port}/health`)).ok;
+      ready = (await fetch(`${baseUrl}/health`)).ok;
       if (ready) break;
     } catch (_error) {
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -24,7 +25,7 @@ try {
   }
   if (!ready) throw new Error("limits smoke server did not start");
 
-  const oversized = await fetch(`http://127.0.0.1:${port}/api/repos`, {
+  const oversized = await fetch(`${baseUrl}/api/repos`, {
     method: "POST",
     headers: {"content-type": "application/json"},
     body: "{}",
@@ -34,7 +35,7 @@ try {
     throw new Error(`request-size limit returned ${oversized.status}`);
   }
 
-  const limited = await fetch(`http://127.0.0.1:${port}/health`);
+  const limited = await fetch(`${baseUrl}/health`);
   if (limited.status !== 429
       || !limited.headers.get("retry-after")) {
     throw new Error("rate limit did not return 429 with Retry-After");
